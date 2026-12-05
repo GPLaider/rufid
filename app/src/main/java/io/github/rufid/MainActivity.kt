@@ -24,6 +24,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -52,6 +53,7 @@ import io.github.rufid.core.ReinitializeConfirmation
 import io.github.rufid.core.SeekableBlockDevice
 import io.github.rufid.core.WritePlan
 import io.github.rufid.core.VerificationKind
+import io.github.rufid.download.ChecksumManifestParser
 import io.github.rufid.download.DirectDownloadWriter
 import io.github.rufid.download.OfficialImage
 import io.github.rufid.download.OfficialImageCatalog
@@ -85,6 +87,13 @@ import io.github.rufid.storage.AndroidUriImageSource
 import io.github.rufid.storage.SafTreeArchiveSink
 import io.github.rufid.usb.UsbDeviceOpener
 import io.github.rufid.usb.UsbMassStorageDevice
+import io.github.rufid.ui.BrowseAndRecoverController
+import io.github.rufid.ui.FormatAndTestController
+import io.github.rufid.ui.HealthAndRescueController
+import io.github.rufid.ui.RufidHostCallbacks
+import io.github.rufid.ui.RufidPalette
+import io.github.rufid.ui.RufidTab
+import io.github.rufid.windows.WindowsCustomizationOptions
 import io.github.rufid.windows.WindowsIsoPlan
 import java.io.File
 import java.io.OutputStream
@@ -159,12 +168,30 @@ class MainActivity : Activity() {
 
     private var selectedImage: AndroidUriImageSource? = null
     private var selectedBackupOutput: Uri? = null
+    private var backupCompressGzip: Boolean = false
+    private var autoVerifyAfterWrite: Boolean = true
+    private var windowsCustomizations: WindowsCustomizationOptions = WindowsCustomizationOptions()
+    private var activeTab: RufidTab = RufidTab.Write
+    private var pendingExportTreeCallback: ((Uri) -> Unit)? = null
     private var devices: List<UsbMassStorageDevice> = emptyList()
     private var selectedDevice: UsbMassStorageDevice? = null
     private var bootMode: BootMode = BootMode.Image
     private var imageWriteMode: IsoWriteMode = IsoWriteMode.RawImage
     @Volatile
     private var currentOperation: CancellationToken? = null
+
+    private lateinit var tabWriteButton: Button
+    private lateinit var tabFormatButton: Button
+    private lateinit var tabHealthButton: Button
+    private lateinit var tabRecoverButton: Button
+    private lateinit var writeTabContainer: LinearLayout
+    private lateinit var formatTabView: View
+    private lateinit var healthTabView: View
+    private lateinit var recoverTabView: View
+    private lateinit var windowsOptionsContainer: LinearLayout
+    private lateinit var formatController: FormatAndTestController
+    private lateinit var healthController: HealthAndRescueController
+    private lateinit var recoverController: BrowseAndRecoverController
 
     private lateinit var statusText: TextView
     private lateinit var imageText: TextView
@@ -270,6 +297,15 @@ class MainActivity : Activity() {
                     )
                     extractZipToTree(uri)
                 }
+                REQ_PICK_RECOVERY_EXPORT_TREE -> {
+                    contentResolver.takePersistableUriPermissionSafe(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                    val cb = pendingExportTreeCallback
+                    pendingExportTreeCallback = null
+                    cb?.invoke(uri)
+                }
             }
         }
     }
@@ -295,6 +331,15 @@ class MainActivity : Activity() {
 
         content.addView(headerView())
 
+        // Top-level 4-tab bar for Write / Format / Health / Recover
+        tabWriteButton = actionButton(RufidTab.Write.label, ButtonTone.Primary) { switchTab(RufidTab.Write) }
+        tabFormatButton = actionButton(RufidTab.Format.label, ButtonTone.Secondary) { switchTab(RufidTab.Format) }
+        tabHealthButton = actionButton(RufidTab.Health.label, ButtonTone.Secondary) { switchTab(RufidTab.Health) }
+        tabRecoverButton = actionButton(RufidTab.Recover.label, ButtonTone.Secondary) { switchTab(RufidTab.Recover) }
+        content.addView(buttonRow(tabWriteButton, tabFormatButton, tabHealthButton, tabRecoverButton).apply {
+            (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(10)
+        })
+
         imageText = formValueText("No boot image selected.")
         deviceText = formValueText("No USB device selected.")
         bootModeText = formValueText("Disk or ISO image")
@@ -306,7 +351,8 @@ class MainActivity : Activity() {
             progressBackgroundTintList = ColorStateList.valueOf(ui.stroke)
         }
 
-        content.addView(panel("Drive properties") {
+        // Shared USB drive selector (visible across all tabs)
+        content.addView(panel("USB target") {
             addView(formRow(
                 label = "Device",
                 value = deviceText,
@@ -315,7 +361,18 @@ class MainActivity : Activity() {
             addView(buttonRow(
                 actionButton("CHOOSE", ButtonTone.Secondary) { chooseUsbDevice() },
                 actionButton("PERMISSION", ButtonTone.Secondary) { requestSelectedUsbPermission() },
+                actionButton("CANCEL", ButtonTone.Secondary) { cancelCurrentOperation() },
             ))
+        })
+
+        // Shared status & progress banner
+        content.addView(statusPanel())
+
+        // Tab 1: WRITE (Rufus-like write workflow + Windows customizations + auto-verify)
+        writeTabContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        writeTabContainer.addView(panel("Boot source") {
             addView(formRow(
                 label = "Boot selection",
                 value = imageText,
@@ -380,7 +437,7 @@ class MainActivity : Activity() {
             addView(officialIsoRow)
         })
 
-        content.addView(panel("Write method") {
+        writeTabContainer.addView(panel("Write method") {
             imageWriteModeText = formValueText(imageWriteMode.displayName)
             addView(formRow("Selected method", imageWriteModeText))
             rawWriteModeButton = actionButton("RAW / DD", ButtonTone.Primary) {
@@ -397,22 +454,142 @@ class MainActivity : Activity() {
             }
             addView(buttonRow(rawWriteModeButton, windowsFat32ModeButton))
             addView(buttonRow(windowsNtfsMbrModeButton, windowsNtfsGptModeButton))
+
+            addView(CheckBox(this@MainActivity).apply {
+                text = "Auto-verify after raw / .img.gz write"
+                textSize = 13f
+                setTextColor(ui.text)
+                buttonTintList = ColorStateList.valueOf(ui.primary)
+                isChecked = autoVerifyAfterWrite
+                setPadding(0, dp(8), 0, 0)
+                setOnCheckedChangeListener { _, checked -> autoVerifyAfterWrite = checked }
+            })
+
+            windowsOptionsContainer = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+                setPadding(0, dp(8), 0, 0)
+                addView(TextView(this@MainActivity).apply {
+                    text = "Windows Setup customizations (autounattend.xml)"
+                    textSize = 11.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(ui.muted)
+                    setPadding(0, dp(4), 0, dp(2))
+                })
+                addView(CheckBox(this@MainActivity).apply {
+                    text = "Bypass TPM / Secure Boot / RAM / CPU checks"
+                    textSize = 12.5f
+                    setTextColor(ui.text)
+                    buttonTintList = ColorStateList.valueOf(ui.primary)
+                    setOnCheckedChangeListener { _, c ->
+                        windowsCustomizations = windowsCustomizations.copy(bypassHardwareRequirements = c)
+                    }
+                })
+                addView(CheckBox(this@MainActivity).apply {
+                    text = "Bypass online Microsoft account (BypassNRO)"
+                    textSize = 12.5f
+                    setTextColor(ui.text)
+                    buttonTintList = ColorStateList.valueOf(ui.primary)
+                    setOnCheckedChangeListener { _, c ->
+                        windowsCustomizations = windowsCustomizations.copy(bypassOnlineAccount = c)
+                    }
+                })
+                addView(CheckBox(this@MainActivity).apply {
+                    text = "Disable automatic BitLocker encryption"
+                    textSize = 12.5f
+                    setTextColor(ui.text)
+                    buttonTintList = ColorStateList.valueOf(ui.primary)
+                    setOnCheckedChangeListener { _, c ->
+                        windowsCustomizations = windowsCustomizations.copy(disableBitLocker = c)
+                    }
+                })
+                addView(CheckBox(this@MainActivity).apply {
+                    text = "Skip OOBE privacy questions"
+                    textSize = 12.5f
+                    setTextColor(ui.text)
+                    buttonTintList = ColorStateList.valueOf(ui.primary)
+                    setOnCheckedChangeListener { _, c ->
+                        windowsCustomizations = windowsCustomizations.copy(skipPrivacyQuestions = c)
+                    }
+                })
+            }
+            addView(windowsOptionsContainer)
         })
 
-        content.addView(statusPanel())
-
-        content.addView(panel("Write") {
+        writeTabContainer.addView(panel("Write") {
             addView(buttonRow(
                 actionButton("START", ButtonTone.Danger) { startSelectedBootWrite() },
                 actionButton("VERIFY", ButtonTone.Primary) { verifySelectedImage() },
             ))
             addView(buttonRow(
                 actionButton("TOOLS", ButtonTone.Secondary) { showTools() },
-                actionButton("CANCEL", ButtonTone.Secondary) { cancelCurrentOperation() },
+                actionButton("BACKUP USB", ButtonTone.Secondary) { pickBackupOutput() },
             ))
         })
+        content.addView(writeTabContainer)
+
+        val hostCallbacks = buildHostCallbacks()
+        formatController = FormatAndTestController(hostCallbacks)
+        healthController = HealthAndRescueController(hostCallbacks)
+        recoverController = BrowseAndRecoverController(hostCallbacks)
+
+        formatTabView = formatController.buildView().apply { visibility = View.GONE }
+        healthTabView = healthController.buildView().apply { visibility = View.GONE }
+        recoverTabView = recoverController.buildView().apply { visibility = View.GONE }
+        content.addView(formatTabView)
+        content.addView(healthTabView)
+        content.addView(recoverTabView)
 
         return root
+    }
+
+    private fun switchTab(tab: RufidTab) {
+        activeTab = tab
+        writeTabContainer.visibility = if (tab == RufidTab.Write) View.VISIBLE else View.GONE
+        formatTabView.visibility = if (tab == RufidTab.Format) View.VISIBLE else View.GONE
+        healthTabView.visibility = if (tab == RufidTab.Health) View.VISIBLE else View.GONE
+        recoverTabView.visibility = if (tab == RufidTab.Recover) View.VISIBLE else View.GONE
+        applyButtonStyle(tabWriteButton, if (tab == RufidTab.Write) ButtonTone.Primary else ButtonTone.Secondary)
+        applyButtonStyle(tabFormatButton, if (tab == RufidTab.Format) ButtonTone.Primary else ButtonTone.Secondary)
+        applyButtonStyle(tabHealthButton, if (tab == RufidTab.Health) ButtonTone.Primary else ButtonTone.Secondary)
+        applyButtonStyle(tabRecoverButton, if (tab == RufidTab.Recover) ButtonTone.Primary else ButtonTone.Secondary)
+    }
+
+    private fun buildHostCallbacks(): RufidHostCallbacks = object : RufidHostCallbacks {
+        override val context: Context get() = this@MainActivity
+        override val palette: RufidPalette get() = RufidPalette.from(this@MainActivity)
+        override fun requireAuthorizedUsbDevice(): UsbMassStorageDevice? {
+            val device = selectedDevice
+            if (device == null) {
+                setStatus("Select a USB device first.")
+                return null
+            }
+            if (!usbManager.hasPermission(device.device)) {
+                requestSelectedUsbPermission()
+                return null
+            }
+            return device
+        }
+        override fun runIo(title: String, work: (CancellationToken) -> Unit) = this@MainActivity.runIo(title, work)
+        override fun postProgress(message: String, percent: Int) = this@MainActivity.postProgress(message, percent)
+        override fun postStatus(message: String) = this@MainActivity.postStatus(message)
+        override fun postUi(action: () -> Unit) {
+            main.post {
+                if (!isDestroyed) safeAction("UI update", action)
+            }
+        }
+        override fun showMessage(title: String, message: String) = this@MainActivity.showMessage(title, message)
+        override fun requestExportTree(onTreeSelected: (Uri) -> Unit) {
+            pendingExportTreeCallback = onTreeSelected
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                )
+            }
+            startActivityForResult(intent, REQ_PICK_RECOVERY_EXPORT_TREE)
+        }
     }
 
     private fun headerView(): View =
@@ -725,6 +902,10 @@ class MainActivity : Activity() {
                 if (enabled && imageWriteMode == IsoWriteMode.WindowsNtfsGpt) ButtonTone.Primary else ButtonTone.Secondary,
             )
         }
+        if (::windowsOptionsContainer.isInitialized) {
+            val showWinOpts = bootMode == BootMode.Image && imageWriteMode != IsoWriteMode.RawImage
+            windowsOptionsContainer.visibility = if (showWinOpts) View.VISIBLE else View.GONE
+        }
     }
 
     private fun renderBootSelection() {
@@ -796,13 +977,20 @@ class MainActivity : Activity() {
             setStatus("Select a USB device first.")
             return
         }
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/octet-stream"
-            putExtra(Intent.EXTRA_TITLE, "rufid-usb-backup.img")
-            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        startActivityForResult(intent, REQ_CREATE_BACKUP)
+        AlertDialog.Builder(this)
+            .setTitle("Backup Format")
+            .setItems(arrayOf("Raw image (.img)", "Compressed gzip image (.img.gz)")) { _, which ->
+                backupCompressGzip = which == 1
+                val ext = if (backupCompressGzip) "rufid-usb-backup.img.gz" else "rufid-usb-backup.img"
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, ext)
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, REQ_CREATE_BACKUP)
+            }
+            .show()
     }
 
     private fun refreshDevices() {
@@ -1011,6 +1199,7 @@ class MainActivity : Activity() {
                 helperImage = helperImage,
                 cacheDir = cacheDir,
                 wimSplitStrategy = CacheBackedWimSplitStrategy(cacheDir),
+                customizationOptions = windowsCustomizations,
             ).write(source, image.name, token) { progress ->
                 postProgress(
                     "${mode.displayName} ${progress.phase}: ${progress.percent}% (${ByteFormatter.format(progress.bytesDone)})",
@@ -1037,15 +1226,28 @@ class MainActivity : Activity() {
         token: CancellationToken,
     ) {
         val writer = RawImageWriter(blockDevice)
-        image.open(contentResolver).use { input ->
-            writer.write(input, image.size, token) { progress ->
-                postProgress(
-                    "Writing ${image.name}: ${progress.percent}% (${ByteFormatter.format(progress.bytesDone)})",
-                    progress.percent,
+        val verifyResult = writer.writeAndVerify(
+            openStream = { image.open(contentResolver) },
+            rawLength = image.size,
+            autoVerify = autoVerifyAfterWrite,
+            cancellationToken = token,
+        ) { progress ->
+            val verb = if (progress.phase == Progress.Phase.Verifying) "Verifying" else "Writing"
+            postProgress(
+                "$verb ${image.name}: ${progress.percent}% (${ByteFormatter.format(progress.bytesDone)})",
+                progress.percent,
+            )
+        }
+        if (verifyResult != null) {
+            if (!verifyResult.matched) {
+                throw java.io.IOException(
+                    "Post-write verification failed at byte offset ${verifyResult.mismatchOffset}.",
                 )
             }
+            postStatus("Write and read-back verification succeeded for ${image.name} (${ByteFormatter.format(verifyResult.checkedBytes)}).")
+        } else {
+            postStatus(IsoExtractionPlanner.rawWriteFinishedMessage(image.name))
         }
-        postStatus(IsoExtractionPlanner.rawWriteFinishedMessage(image.name))
     }
 
     private fun verifySelectedImage() {
@@ -1606,9 +1808,29 @@ class MainActivity : Activity() {
 
         bootMode = BootMode.Url
         urlInput.setText(directUrl)
+        checksumInput.setText("")
         renderBootSelection()
-        val checksum = image.checksumUrl?.let { "\nChecksum: $it" }.orEmpty()
-        setStatus("${image.name} ISO URL selected.")
+        val checksumUrl = image.checksumUrl
+        if (checksumUrl != null) {
+            setStatus("${image.name} URL selected; fetching official SHA-256...")
+            Thread {
+                val resolved = runCatching {
+                    ChecksumManifestParser.fetchSha256ForImage(checksumUrl, directUrl)
+                }.getOrNull()
+                main.post {
+                    if (isDestroyed) return@post
+                    if (resolved != null && urlInput.text?.toString() == directUrl) {
+                        checksumInput.setText(resolved)
+                        setStatus("${image.name} URL and official SHA-256 loaded.")
+                    } else {
+                        setStatus("${image.name} ISO URL selected.")
+                    }
+                }
+            }.start()
+        } else {
+            setStatus("${image.name} ISO URL selected.")
+        }
+        val checksum = checksumUrl?.let { "\nChecksum: $it" }.orEmpty()
         showMessage(
             image.name,
             "${image.release}\n\nDirect ISO URL copied to the URL field.$checksum\n\n${image.note}",
@@ -1809,13 +2031,19 @@ class MainActivity : Activity() {
     }
 
     private fun createBackup(outputUri: Uri, device: UsbMassStorageDevice) {
-        runIo("Creating backup") { token ->
+        val useGzip = backupCompressGzip
+        val title = if (useGzip) "Creating compressed backup (.img.gz)" else "Creating backup"
+        runIo(title) { token ->
             UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
                 val output: OutputStream = requireNotNull(contentResolver.openOutputStream(outputUri)) {
                     "Unable to open backup output."
                 }
                 output.use {
-                    BlockDeviceBackup(blockDevice).backup(it, cancellationToken = token) { progress ->
+                    BlockDeviceBackup(blockDevice).backup(
+                        output = it,
+                        compressGzip = useGzip,
+                        cancellationToken = token,
+                    ) { progress ->
                         postProgress("Backup: ${progress.percent}% (${ByteFormatter.format(progress.bytesDone)})", progress.percent)
                     }
                 }
@@ -1833,7 +2061,7 @@ class MainActivity : Activity() {
         }
     }
 
-    @SuppressLint("WakelockTimeout")
+    @SuppressLint("Wakelock", "WakelockTimeout")
     private fun runIo(title: String, work: (CancellationToken) -> Unit) {
         if (currentOperation != null) {
             setStatus("Another operation is already running.")
@@ -1967,6 +2195,7 @@ class MainActivity : Activity() {
         private const val REQ_PICK_IMAGE = 10
         private const val REQ_CREATE_BACKUP = 11
         private const val REQ_PICK_EXTRACT_TREE = 12
+        private const val REQ_PICK_RECOVERY_EXPORT_TREE = 13
         private const val FREEDOS_IMAGE_ASSET = "payloads/dos/freedos.img"
         private const val FREEDOS_IMAGE_SIZE_ASSET = "payloads/dos/freedos.img.size"
         private const val UEFI_NTFS_IMAGE_ASSET = "payloads/uefi/uefi-ntfs.img"

@@ -32,23 +32,26 @@ Captured from a Samsung Z Flip test device in dark mode.
 
 ## Current Features
 
-- Android USB host mass-storage scan, chooser, permission request, and diagnostics.
-- Raw ISO/IMG writing to the selected USB target.
-- Manual verification against the selected image.
-- Packaged source-built FreeDOS write mode.
-- Direct URL-to-USB streaming mode with optional expected SHA-256 verification.
-- `or select current ISO` picker with Windows, Ubuntu, Fedora, Debian, Linux Mint, Arch Linux, and openSUSE entries.
-- Whole-device backup to an Android document.
-- Read benchmark and read-only capacity probe.
-- Read-only boot media inspection for MBR, FAT, and FreeDOS evidence.
-- ZIP extraction to a selected Android folder.
-- USB recovery/reinitialize flow: quick metadata wipe, one MBR FAT32 or exFAT partition, format, and post-write metadata verification.
-- FAT32 and exFAT layout/formatter foundations and partition plan preview.
-- Windows installer ISO extraction to a FAT32 UEFI layout, including source-built wimlib splitting for `install.wim` files larger than 4 GiB.
-- ZIP and source-built 7-Zip-JBinding archive extraction to a selected Android folder.
-- Windows installer ISO extraction to NTFS data volumes with MBR or GPT UEFI:NTFS helper layouts. The virtual boot gate reached Windows Setup under QEMU/OVMF, including enforced Secure Boot controls; physical-PC Secure Boot compatibility is not currently claimed.
-- Local last-error report with no network crash upload.
-- System light/dark mode UI.
+- **Write & Boot (`WRITE` tab)**:
+  - Raw ISO/IMG and `.img.gz` writing to USB mass-storage devices with optional automatic read-back verification.
+  - Windows installer ISO extraction to FAT32 (with source-built wimlib `install.wim` splitting) or NTFS MBR/GPT with UEFI:NTFS, plus optional `autounattend.xml` Setup customizations (hardware requirement bypass, online MS account bypass, auto-BitLocker disable, privacy prompt skip).
+  - Direct URL-to-USB streaming with expected SHA-256 verification and automatic official checksum manifest lookup across Linux and rescue ISO entries.
+  - Packaged source-built FreeDOS write mode and raw/gzip (`.img` / `.img.gz`) whole-device backup.
+- **Format & Integrity (`FORMAT` tab)**:
+  - Guarded single-partition formatting (FAT16, FAT32, exFAT, and NTFS on MBR or GPT) and dual-partition layout creation with post-write metadata verification.
+  - Destructive `F3`-style fake-capacity detection (quick boundary probe with binary search and full sequential scan) plus one-click formatting capped to verified real usable capacity.
+  - Read-only FAT32/exFAT metadata health check with explicit opt-in dirty-flag clearing, plus read and write+read benchmarks.
+- **Drive Health & Rescue (`HEALTH` tab)**:
+  - USB bridge capability report card (`INQUIRY`, SAT-16/SAT-12, `SCSI VERIFY`, NVMe pass-through).
+  - SATA SMART health/attributes/self-test log reader (SAT-16/SAT-12) and NVMe-over-USB health log reader (Realtek, ASMedia, JMicron bridges) with serial-number redaction.
+  - Read-only surface scanner with per-1 MiB latency buckets and 60 °C thermal stop, plus resumable `ddrescue`-style rescue copy with persistent mapfiles.
+  - Guarded HDD-only bad-sector write-back (strictly refuses SSD/NVMe drives, operates only on scan/log-discovered LBAs, requires typed confirmation code, and keeps unreadable-sector zeroing opt-in).
+- **Read-Only Browse & Recovery (`RECOVER` tab)**:
+  - Pure-Kotlin read-only FAT32, exFAT, and NTFS partition browser and file exporter directly over USB OTG without mounting or modifying the drive.
+  - Deleted file recovery from FAT32, exFAT, and NTFS metadata, plus a raw signature carver (`PNG`, `JPG`, `GIF`, `PDF`, `ZIP`, `7z`, `WAV`) exporting safely to Android folders.
+- **General**:
+  - ZIP and source-built 7-Zip-JBinding archive extraction to a selected Android folder.
+  - Local last-error report with no network crash upload and system light/dark mode UI.
 
 ## Safety Model
 

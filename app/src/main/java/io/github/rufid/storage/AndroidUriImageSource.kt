@@ -1,7 +1,6 @@
 package io.github.rufid.storage
 
 import android.content.ContentResolver
-import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
@@ -30,13 +29,12 @@ data class AndroidUriImageSource(
             var name = uri.lastPathSegment ?: "selected-image"
             var size = -1L
 
-            val cursor: Cursor? = contentResolver.query(uri, null, null, null, null)
-            cursor.use {
-                if (it != null && it.moveToFirst()) {
-                    val nameColumn = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    val sizeColumn = it.getColumnIndex(OpenableColumns.SIZE)
-                    if (nameColumn >= 0) name = it.getString(nameColumn)
-                    if (sizeColumn >= 0) size = it.getLong(sizeColumn)
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameColumn >= 0) name = cursor.getString(nameColumn)
+                    if (sizeColumn >= 0) size = cursor.getLong(sizeColumn)
                 }
             }
 
