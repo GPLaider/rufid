@@ -165,7 +165,7 @@ Captured documentation screenshots:
 - Validate the signed UEFI:NTFS and Windows boot chain across physical PC Secure Boot firmware before claiming broad compatibility.
 - Run and document real-device FAT32 recovery and additional exFAT recovery/reinitialize on multiple USB drives.
 - Add a safe USB filesystem target abstraction so copy/extract can write directly to a formatted USB volume.
-- Add checksum verification for direct downloads before/after writing.
+- Extend checksum verification to official ISO picker entries (URL mode already verifies an optional expected SHA-256 during streaming).
 - Decide separately whether to enable the Buildroot rescue Linux profile as a bundled workflow.
 
 ## 0.2.0 Virtual Windows Boot Gate

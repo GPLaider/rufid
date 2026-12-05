@@ -171,7 +171,9 @@ class MainActivity : Activity() {
     private lateinit var deviceText: TextView
     private lateinit var bootModeText: TextView
     private lateinit var urlInput: EditText
+    private lateinit var checksumInput: EditText
     private lateinit var urlRow: View
+    private lateinit var checksumRow: View
     private lateinit var officialIsoRow: View
     private lateinit var imageModeButton: Button
     private lateinit var urlModeButton: Button
@@ -352,6 +354,24 @@ class MainActivity : Activity() {
                 visibility = View.GONE
             }
             addView(urlRow)
+            checksumInput = EditText(this@MainActivity).apply {
+                hint = "Expected SHA-256 (optional)"
+                inputType = InputType.TYPE_TEXT_VARIATION_URI
+                textSize = 14f
+                setSingleLine(true)
+                setTextColor(ui.text)
+                setHintTextColor(ui.muted)
+                background = roundedDrawable(ui.field, ui.stroke, dp(8))
+                minHeight = dp(42)
+                setPadding(dp(12), 0, dp(12), 0)
+            }
+            checksumRow = formRow(
+                label = "Checksum",
+                value = checksumInput,
+            ).apply {
+                visibility = View.GONE
+            }
+            addView(checksumRow)
             officialIsoRow = actionButton("or select current ISO", ButtonTone.Primary) {
                 showOfficialImages()
             }.apply {
@@ -716,6 +736,7 @@ class MainActivity : Activity() {
         bootModeText.text = modeLabel
         if (::urlRow.isInitialized) {
             urlRow.visibility = if (bootMode == BootMode.Url) View.VISIBLE else View.GONE
+            checksumRow.visibility = if (bootMode == BootMode.Url) View.VISIBLE else View.GONE
         }
         if (::officialIsoRow.isInitialized) {
             officialIsoRow.visibility = if (bootMode == BootMode.Url) View.VISIBLE else View.GONE
@@ -1143,6 +1164,12 @@ class MainActivity : Activity() {
             setStatus("Select a USB device and enter a download URL first.")
             return
         }
+        val checksum = try {
+            DirectDownloadWriter.normalizeSha256(checksumInput.text?.toString())
+        } catch (error: IllegalArgumentException) {
+            setStatus(error.message ?: "Invalid SHA-256 checksum.")
+            return
+        }
         if (!usbManager.hasPermission(device.device)) {
             requestSelectedUsbPermission()
             return
@@ -1153,15 +1180,15 @@ class MainActivity : Activity() {
             .setMessage("This streams the URL directly to ${device.label}.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Download") { _, _ ->
-                safeAction("Download URL directly to USB") { downloadToUsb(url, device) }
+                safeAction("Download URL directly to USB") { downloadToUsb(url, checksum, device) }
             }
             .show()
     }
 
-    private fun downloadToUsb(url: String, device: UsbMassStorageDevice) {
+    private fun downloadToUsb(url: String, expectedSha256: String?, device: UsbMassStorageDevice) {
         runIo("Direct download") { token ->
             UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
-                DirectDownloadWriter(blockDevice).write(url, token) { progress ->
+                DirectDownloadWriter(blockDevice).write(url, expectedSha256, token) { progress ->
                     postProgress("Download/write: ${progress.percent}% (${ByteFormatter.format(progress.bytesDone)})", progress.percent)
                 }
             }
