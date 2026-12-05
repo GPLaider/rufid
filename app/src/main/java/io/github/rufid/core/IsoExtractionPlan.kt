@@ -88,10 +88,8 @@ object IsoExtractionPlanner {
             installImage != null
 
         return if (isWindowsInstaller) {
-            val requiresWimSplit = installImage?.let {
-                it.path.endsWith("install.wim", ignoreCase = true) &&
-                    it.size > WindowsIsoPlan.FAT32_MAX_FILE_SIZE
-            } ?: false
+            val requiresWimSplit = installImage.path.endsWith("install.wim", ignoreCase = true) &&
+                installImage.size > WindowsIsoPlan.FAT32_MAX_FILE_SIZE
             IsoExtractionPlan(
                 imageName = imageName,
                 support = IsoExtractionSupport.WindowsInstaller,
@@ -103,8 +101,8 @@ object IsoExtractionPlanner {
                 } else {
                     "Extract ISO files to a FAT32 UEFI layout."
                 },
-                installImagePath = installImage?.path,
-                installImageSize = installImage?.size,
+                installImagePath = installImage.path,
+                installImageSize = installImage.size,
             )
         } else {
             unsupported(imageName)

@@ -8,6 +8,8 @@ import io.github.rufid.core.SeekableByteSource
 import io.github.rufid.core.WindowsIsoExtractor
 import io.github.rufid.core.WimSplitStrategy
 import io.github.rufid.partition.UefiNtfsPartitionTableMode
+import io.github.rufid.windows.WindowsCustomizationOptions
+import io.github.rufid.windows.WindowsUnattendGenerator
 import java.io.File
 
 /**
@@ -22,6 +24,7 @@ class WindowsIsoBackendWriter(
     private val helperImage: ByteArray? = null,
     private val cacheDir: File? = null,
     private val wimSplitStrategy: WimSplitStrategy = io.github.rufid.core.UnsupportedWimSplitStrategy,
+    private val customizationOptions: WindowsCustomizationOptions = WindowsCustomizationOptions(),
 ) {
     fun write(
         source: SeekableByteSource,
@@ -31,7 +34,7 @@ class WindowsIsoBackendWriter(
     ) {
         when (mode) {
             WindowsInstallBackendMode.Fat32Extraction -> {
-                WindowsIsoExtractor(blockDevice, wimSplitStrategy).write(
+                WindowsIsoExtractor(blockDevice, wimSplitStrategy, customizationOptions).write(
                     source = source,
                     imageName = imageName,
                     cancellationToken = cancellationToken,
@@ -46,7 +49,8 @@ class WindowsIsoBackendWriter(
                 val cache = checkNotNull(cacheDir) { "cacheDir required for NTFS backend." }
                 val tableMode = mode.partitionTableMode
                     ?: UefiNtfsPartitionTableMode.Mbr
-                val files = IsoImageReader.listFiles(source)
+                val sourceFiles = IsoImageReader.listFiles(source)
+                val files = WindowsUnattendGenerator.applyToFiles(sourceFiles, customizationOptions)
                 try {
                     // NTFS keeps install.wim unsplit; do not invoke WIM split.
                     UefiNtfsWindowsIsoWriter(
@@ -57,7 +61,7 @@ class WindowsIsoBackendWriter(
                         mode = tableMode,
                     ).write(files, cancellationToken, onProgress)
                 } finally {
-                    files.forEach { it.close() }
+                    sourceFiles.forEach { it.close() }
                 }
             }
         }

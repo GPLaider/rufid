@@ -6,7 +6,9 @@ import io.github.rufid.format.UsbRecoveryPlanner
 import io.github.rufid.partition.FileSystemType
 import io.github.rufid.partition.MbrTable
 import io.github.rufid.partition.PartitionPlan
+import io.github.rufid.windows.WindowsCustomizationOptions
 import io.github.rufid.windows.WindowsIsoPlan
+import io.github.rufid.windows.WindowsUnattendGenerator
 
 interface WimSplitStrategy {
     fun splitInstallWim(
@@ -30,6 +32,7 @@ object UnsupportedWimSplitStrategy : WimSplitStrategy {
 class WindowsIsoExtractor(
     private val blockDevice: SeekableBlockDevice,
     private val wimSplitStrategy: WimSplitStrategy = UnsupportedWimSplitStrategy,
+    private val customizationOptions: WindowsCustomizationOptions = WindowsCustomizationOptions(),
 ) {
     fun write(
         source: SeekableByteSource,
@@ -38,13 +41,15 @@ class WindowsIsoExtractor(
         onProgress: (Progress) -> Unit,
     ) {
         val files = IsoImageReader.listFiles(source)
-        WindowsIsoFileSetExtractor(blockDevice, wimSplitStrategy).write(files, imageName, cancellationToken, onProgress)
+        WindowsIsoFileSetExtractor(blockDevice, wimSplitStrategy, customizationOptions)
+            .write(files, imageName, cancellationToken, onProgress)
     }
 }
 
 class WindowsIsoFileSetExtractor(
     private val blockDevice: SeekableBlockDevice,
     private val wimSplitStrategy: WimSplitStrategy = UnsupportedWimSplitStrategy,
+    private val customizationOptions: WindowsCustomizationOptions = WindowsCustomizationOptions(),
 ) {
     fun write(
         files: List<ExtractableIsoFile>,
@@ -63,6 +68,7 @@ class WindowsIsoFileSetExtractor(
             } else {
                 files
             }
+            writableFiles = WindowsUnattendGenerator.applyToFiles(writableFiles, customizationOptions)
             val tooLarge = writableFiles.firstOrNull { it.size > WindowsIsoPlan.FAT32_MAX_FILE_SIZE }
             if (tooLarge != null) {
                 throw UnsupportedOperationException("${tooLarge.path} exceeds FAT32 file size limit.")

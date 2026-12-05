@@ -1,6 +1,7 @@
 package io.github.rufid.core
 
 import java.io.OutputStream
+import java.util.zip.GZIPOutputStream
 
 class BlockDeviceBackup(
     private val blockDevice: SeekableBlockDevice,
@@ -11,12 +12,15 @@ class BlockDeviceBackup(
     fun backup(
         output: OutputStream,
         byteCount: Long = blockDevice.sizeBytes,
+        compressGzip: Boolean = false,
         cancellationToken: CancellationToken = CancellationToken.None,
         onProgress: (Progress) -> Unit,
     ) {
         require(byteCount >= 0)
         require(alignedBufferSize > 0)
 
+        val gzip = if (compressGzip) GZIPOutputStream(output, 65536) else null
+        val target: OutputStream = gzip ?: output
         val buffer = ByteArray(alignedBufferSize)
         var copied = 0L
 
@@ -26,12 +30,14 @@ class BlockDeviceBackup(
             val toRead = minOf(buffer.size.toLong(), byteCount - copied).toInt()
             val readLength = toRead.roundUpToBlock(blockDevice.blockSize)
             blockDevice.read(buffer, 0, readLength)
-            output.write(buffer, 0, toRead)
+            target.write(buffer, 0, toRead)
             copied += toRead
             cancellationToken.throwIfCancelled()
             onProgress(Progress(copied, byteCount, Progress.Phase.Writing))
         }
 
+        gzip?.finish()
+        target.flush()
         output.flush()
         onProgress(Progress(copied, byteCount, Progress.Phase.Finished))
     }
