@@ -44,3 +44,61 @@ class ReadBenchmark(
     private fun Int.roundUpToBlock(blockSize: Int): Int =
         if (this % blockSize == 0) this else this + (blockSize - (this % blockSize))
 }
+
+data class ReadWriteBenchmarkResult(
+    val writeResult: BenchmarkResult,
+    val readResult: BenchmarkResult,
+)
+
+/**
+ * Destructive sequential write + flush + read throughput benchmark.
+ * Overwrites the first [sampleBytes] of the device; caller must confirm first.
+ */
+class WriteReadBenchmark(
+    private val blockDevice: SeekableBlockDevice,
+    bufferSize: Int = 1024 * 1024,
+) {
+    private val alignedBufferSize = bufferSize - (bufferSize % blockDevice.blockSize)
+
+    fun run(
+        sampleBytes: Long = minOf(blockDevice.sizeBytes, 64L * 1024L * 1024L),
+        cancellationToken: CancellationToken = CancellationToken.None,
+        onProgress: (Progress) -> Unit = {},
+    ): ReadWriteBenchmarkResult {
+        require(alignedBufferSize > 0)
+        val buffer = ByteArray(alignedBufferSize) { i -> ((i * 31) and 0xff).toByte() }
+        val totalBytes = (sampleBytes / blockDevice.blockSize) * blockDevice.blockSize
+        val totalSteps = totalBytes * 2L
+
+        var written = 0L
+        val writeStart = System.currentTimeMillis()
+        blockDevice.seek(0)
+        while (written < totalBytes) {
+            cancellationToken.throwIfCancelled()
+            val len = minOf(buffer.size.toLong(), totalBytes - written).toInt()
+            blockDevice.write(buffer, 0, len)
+            written += len
+            onProgress(Progress(written, totalSteps, Progress.Phase.Writing))
+        }
+        blockDevice.flush()
+        val writeElapsed = max(1L, System.currentTimeMillis() - writeStart)
+
+        var read = 0L
+        val readStart = System.currentTimeMillis()
+        blockDevice.seek(0)
+        while (read < totalBytes) {
+            cancellationToken.throwIfCancelled()
+            val len = minOf(buffer.size.toLong(), totalBytes - read).toInt()
+            blockDevice.read(buffer, 0, len)
+            read += len
+            onProgress(Progress(totalBytes + read, totalSteps, Progress.Phase.Verifying))
+        }
+        val readElapsed = max(1L, System.currentTimeMillis() - readStart)
+        onProgress(Progress(totalSteps, totalSteps, Progress.Phase.Finished))
+
+        return ReadWriteBenchmarkResult(
+            writeResult = BenchmarkResult(written, writeElapsed),
+            readResult = BenchmarkResult(read, readElapsed),
+        )
+    }
+}

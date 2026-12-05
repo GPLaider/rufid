@@ -6,8 +6,13 @@ import io.github.rufid.core.SeekableBlockDevice
 import io.github.rufid.partition.BootPayloadKind
 import io.github.rufid.partition.FileSystemType
 import io.github.rufid.partition.MbrTable
+import io.github.rufid.partition.MultiPartitionPlan
+import io.github.rufid.partition.MultiPartitionPlanner
 import io.github.rufid.partition.PartitionPlan
 import io.github.rufid.partition.PartitionTableType
+import io.github.rufid.partition.ResolvedPartition
+import io.github.rufid.partition.StandaloneNtfsPartitionFormatter
+import io.github.rufid.partition.UefiGptCodec
 import java.io.IOException
 
 data class UsbRecoveryPlan(
@@ -33,27 +38,46 @@ object UsbRecoveryPlanner {
         deviceSizeBytes: Long,
         blockSize: Int,
         fileSystemType: FileSystemType = FileSystemType.Fat32,
+        tableType: PartitionTableType = PartitionTableType.Mbr,
+        usableSizeLimitBytes: Long? = null,
     ): UsbRecoveryPlan {
         require(deviceSizeBytes > 0) { "Target device has unknown size." }
         require(blockSize >= 512) { "Unsupported USB block size: $blockSize" }
         require(deviceSizeBytes % blockSize.toLong() == 0L) {
             "USB capacity is not block-aligned: size=$deviceSizeBytes blockSize=$blockSize"
         }
-        require(fileSystemType == FileSystemType.Fat32 || fileSystemType == FileSystemType.ExFat) {
-            "USB recovery supports FAT32 and exFAT."
+        require(
+            fileSystemType == FileSystemType.Fat16 ||
+                fileSystemType == FileSystemType.Fat32 ||
+                fileSystemType == FileSystemType.ExFat ||
+                fileSystemType == FileSystemType.Ntfs,
+        ) {
+            "USB recovery supports FAT16, FAT32, exFAT, and NTFS."
         }
 
+        val effectiveBytes = usableSizeLimitBytes?.coerceIn(0L, deviceSizeBytes) ?: deviceSizeBytes
         val totalSectors = deviceSizeBytes / blockSize.toLong()
-        require(totalSectors > DEFAULT_START_SECTOR) {
+        val effectiveSectors = effectiveBytes / blockSize.toLong()
+        require(effectiveSectors > DEFAULT_START_SECTOR) {
             "USB device is too small for ${fileSystemType.displayName()} recovery."
         }
-        val sectorCount = totalSectors - DEFAULT_START_SECTOR
-        require(sectorCount <= MAX_MBR_SECTORS) {
-            "MBR ${fileSystemType.displayName()} recovery currently supports up to 2 TiB targets."
+        val maxEndLba = if (tableType == PartitionTableType.Gpt) {
+            minOf(effectiveSectors - 1L, UefiGptCodec.geometry(totalSectors).lastUsableLba)
+        } else {
+            effectiveSectors - 1L
+        }
+        val sectorCount = maxEndLba - DEFAULT_START_SECTOR + 1L
+        require(sectorCount > 0L) {
+            "USB device is too small for ${fileSystemType.displayName()} recovery."
+        }
+        if (tableType == PartitionTableType.Mbr) {
+            require(sectorCount <= MAX_MBR_SECTORS) {
+                "MBR ${fileSystemType.displayName()} recovery currently supports up to 2 TiB targets."
+            }
         }
 
         val partitionPlan = PartitionPlan(
-            tableType = PartitionTableType.Mbr,
+            tableType = tableType,
             fileSystemType = fileSystemType,
             bootPayloadKind = BootPayloadKind.None,
             startSector = DEFAULT_START_SECTOR,
@@ -62,9 +86,15 @@ object UsbRecoveryPlanner {
         )
         partitionPlan.validate(deviceSizeBytes)
         when (fileSystemType) {
+            FileSystemType.Fat16 -> Fat16VolumeBuilder(partitionPlan).layout()
             FileSystemType.Fat32 -> Fat32VolumeBuilder(partitionPlan).layout()
             FileSystemType.ExFat -> ExFatVolumeBuilder(partitionPlan).layout()
-            else -> error("Unsupported recovery filesystem: $fileSystemType")
+            FileSystemType.Ntfs -> require(sectorCount * blockSize.toLong() >= 4L * 1024L * 1024L) {
+                "NTFS recovery requires at least 4 MiB."
+            }
+            FileSystemType.Ext2, FileSystemType.Ext3, FileSystemType.Ext4 -> {
+                error("Unsupported recovery filesystem: $fileSystemType")
+            }
         }
 
         return UsbRecoveryPlan(
@@ -79,6 +109,7 @@ object UsbRecoveryPlanner {
 
 class UsbRecoveryFormatter(
     private val blockDevice: SeekableBlockDevice,
+    private val ntfsFormatter: StandaloneNtfsPartitionFormatter? = null,
 ) {
     fun reinitializeFat32(
         plan: UsbRecoveryPlan,
@@ -100,8 +131,23 @@ class UsbRecoveryFormatter(
             "Recovery plan capacity does not match USB device."
         }
 
-        val mbr = ByteArray(blockDevice.blockSize).also { sector ->
-            MbrTable(plan.partitionPlan).toBytes().copyInto(sector)
+        val tableType = plan.partitionPlan.tableType
+        val mbr: ByteArray
+        val gptBundle: MultiPartitionPlanner.GptTableBundle?
+        if (tableType == PartitionTableType.Gpt) {
+            val mp = MultiPartitionPlan(
+                tableType = PartitionTableType.Gpt,
+                deviceSizeBytes = plan.deviceSizeBytes,
+                blockSize = plan.blockSize,
+                partitions = listOf(ResolvedPartition(plan.partitionPlan, label, bootable = false)),
+            )
+            gptBundle = MultiPartitionPlanner.buildGptBundle(mp)
+            mbr = gptBundle.protectiveMbr
+        } else {
+            gptBundle = null
+            mbr = ByteArray(blockDevice.blockSize).also { sector ->
+                MbrTable(plan.partitionPlan).toBytes().copyInto(sector)
+            }
         }
         val formatWrites = formatWriteCount(plan.partitionPlan, label)
         val wipeWrites = quickWipeRanges(plan).sumOf { it.count }
@@ -126,11 +172,25 @@ class UsbRecoveryFormatter(
         cancellationToken.throwIfCancelled()
         blockDevice.seek(0)
         blockDevice.write(mbr, 0, mbr.size)
+        if (gptBundle != null) {
+            blockDevice.seek(gptBundle.geometry.primaryHeaderLba * blockDevice.blockSize.toLong())
+            blockDevice.write(gptBundle.primaryHeader, 0, gptBundle.primaryHeader.size)
+            blockDevice.seek(gptBundle.geometry.primaryEntriesLba * blockDevice.blockSize.toLong())
+            blockDevice.write(gptBundle.entries, 0, gptBundle.entries.size)
+            blockDevice.seek(gptBundle.geometry.backupEntriesLba * blockDevice.blockSize.toLong())
+            blockDevice.write(gptBundle.entries, 0, gptBundle.entries.size)
+            blockDevice.seek(gptBundle.geometry.backupHeaderLba * blockDevice.blockSize.toLong())
+            blockDevice.write(gptBundle.backupHeader, 0, gptBundle.backupHeader.size)
+        }
         completed++
         report()
 
         val beforeFormat = completed
         when (plan.partitionPlan.fileSystemType) {
+            FileSystemType.Fat16 -> Fat16Formatter(blockDevice).format(plan.partitionPlan, label, cancellationToken) { progress ->
+                completed = beforeFormat + progress.bytesDone
+                report()
+            }
             FileSystemType.Fat32 -> Fat32Formatter(blockDevice).format(plan.partitionPlan, label, cancellationToken) { progress ->
                 completed = beforeFormat + progress.bytesDone
                 report()
@@ -139,11 +199,27 @@ class UsbRecoveryFormatter(
                 completed = beforeFormat + progress.bytesDone
                 report()
             }
-            else -> error("Unsupported recovery filesystem: ${plan.partitionPlan.fileSystemType}")
+            FileSystemType.Ntfs -> {
+                val nf = ntfsFormatter ?: throw IOException(
+                    "NTFS formatting requires packaged NTFS-3G native payload (librufidmkntfs.so).",
+                )
+                nf.formatPartition(blockDevice, plan.partitionPlan, label, cancellationToken) { progress ->
+                    val scaled = (formatWrites * progress.percent.toLong()) / 100L
+                    completed = beforeFormat + scaled
+                    report(phase = progress.phase)
+                }
+            }
+            FileSystemType.Ext2, FileSystemType.Ext3, FileSystemType.Ext4 -> {
+                error("Unsupported recovery filesystem: ${plan.partitionPlan.fileSystemType}")
+            }
         }
         completed = beforeFormat + formatWrites
 
         verifySector(0, mbr, cancellationToken)
+        if (gptBundle != null) {
+            verifySector(gptBundle.geometry.primaryHeaderLba, gptBundle.primaryHeader, cancellationToken)
+            verifySector(gptBundle.geometry.backupHeaderLba, gptBundle.backupHeader, cancellationToken)
+        }
         completed++
         report(phase = Progress.Phase.Verifying)
 
@@ -158,6 +234,12 @@ class UsbRecoveryFormatter(
 
     private fun formatWriteCount(partitionPlan: PartitionPlan, label: String): Long =
         when (partitionPlan.fileSystemType) {
+            FileSystemType.Fat16 -> {
+                val layout = Fat16VolumeBuilder(partitionPlan, label).layout()
+                layout.reservedSectors.toLong() +
+                    (layout.fatCount.toLong() * layout.sectorsPerFat.toLong()) +
+                    layout.rootDirSectors.toLong()
+            }
             FileSystemType.Fat32 -> {
                 val layout = Fat32VolumeBuilder(partitionPlan, label).layout()
                 layout.reservedSectors.toLong() +
@@ -172,14 +254,21 @@ class UsbRecoveryFormatter(
                     layout.upcaseClusterCount.toLong() * layout.sectorsPerCluster.toLong() +
                     layout.rootDirectoryClusterCount.toLong() * layout.sectorsPerCluster.toLong()
             }
-            else -> error("Unsupported recovery filesystem: ${partitionPlan.fileSystemType}")
+            FileSystemType.Ntfs -> 100L
+            FileSystemType.Ext2, FileSystemType.Ext3, FileSystemType.Ext4 -> {
+                error("Unsupported recovery filesystem: ${partitionPlan.fileSystemType}")
+            }
         }
 
     private fun verificationCount(partitionPlan: PartitionPlan): Long =
         when (partitionPlan.fileSystemType) {
+            FileSystemType.Fat16 -> 2L
             FileSystemType.Fat32 -> 3L
             FileSystemType.ExFat -> 4L
-            else -> error("Unsupported recovery filesystem: ${partitionPlan.fileSystemType}")
+            FileSystemType.Ntfs -> 2L
+            FileSystemType.Ext2, FileSystemType.Ext3, FileSystemType.Ext4 -> {
+                error("Unsupported recovery filesystem: ${partitionPlan.fileSystemType}")
+            }
         }
 
     private fun verifyFileSystemMetadata(
@@ -189,6 +278,12 @@ class UsbRecoveryFormatter(
         onVerified: () -> Unit,
     ) {
         when (plan.partitionPlan.fileSystemType) {
+            FileSystemType.Fat16 -> {
+                val builder = Fat16VolumeBuilder(plan.partitionPlan, label)
+                val layout = builder.layout()
+                verifySector(plan.partitionPlan.startSector, builder.bootSector(layout), cancellationToken)
+                onVerified()
+            }
             FileSystemType.Fat32 -> {
                 val builder = Fat32VolumeBuilder(plan.partitionPlan, label)
                 val layout = builder.layout()
@@ -207,7 +302,20 @@ class UsbRecoveryFormatter(
                 verifySector(plan.partitionPlan.startSector + 12L, builder.mainBootSector(layout), cancellationToken)
                 onVerified()
             }
-            else -> error("Unsupported recovery filesystem: ${plan.partitionPlan.fileSystemType}")
+            FileSystemType.Ntfs -> {
+                val actual = ByteArray(blockDevice.blockSize)
+                cancellationToken.throwIfCancelled()
+                blockDevice.seek(plan.partitionPlan.startSector * blockDevice.blockSize.toLong())
+                blockDevice.read(actual, 0, actual.size)
+                val oem = actual.copyOfRange(3, 11).toString(Charsets.US_ASCII)
+                if (oem != "NTFS    ") {
+                    throw IOException("NTFS verification failed: unexpected OEM '$oem' at LBA ${plan.partitionPlan.startSector}.")
+                }
+                onVerified()
+            }
+            FileSystemType.Ext2, FileSystemType.Ext3, FileSystemType.Ext4 -> {
+                error("Unsupported recovery filesystem: ${plan.partitionPlan.fileSystemType}")
+            }
         }
     }
 
