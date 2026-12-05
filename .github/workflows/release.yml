@@ -20,27 +20,27 @@ jobs:
       RUFID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
     steps:
       - name: Check out source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up JDK
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
 
-      - name: Install Gradle 8.9
+      - name: Install Gradle 8.14.3
         env:
-          GRADLE_SHA256: d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab
+          GRADLE_SHA256: bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531
         run: |
-          GRADLE_ZIP="${RUNNER_TEMP}/gradle-8.9-bin.zip"
+          GRADLE_ZIP="${RUNNER_TEMP}/gradle-8.14.3-bin.zip"
           curl -fsSLo "${GRADLE_ZIP}" \
-            https://services.gradle.org/distributions/gradle-8.9-bin.zip
+            https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
           printf '%s  %s\n' "${GRADLE_SHA256}" "${GRADLE_ZIP}" | sha256sum -c -
           unzip -q "${GRADLE_ZIP}" -d "${RUNNER_TEMP}"
-          echo "${RUNNER_TEMP}/gradle-8.9/bin" >> "${GITHUB_PATH}"
+          echo "${RUNNER_TEMP}/gradle-8.14.3/bin" >> "${GITHUB_PATH}"
 
       - name: Install build dependencies
         run: |
@@ -50,7 +50,7 @@ jobs:
             g++ gcc git libgcrypt20-dev libgpg-error-dev libtool libtool-bin lld llvm \
             make mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config \
             python3 rsync unzip wget zip
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;${NDK_VERSION}"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;${NDK_VERSION}"
 
       - name: Build source payloads
         run: |
@@ -70,7 +70,7 @@ jobs:
           test -n "${RUFID_KEY_PASSWORD}"
           KEYSTORE="${RUNNER_TEMP}/rufid-release.p12"
           printf '%s' "${SIGNING_KEY_BASE64}" | base64 --decode > "${KEYSTORE}"
-          BUILD_TOOLS="${ANDROID_SDK_ROOT}/build-tools/35.0.0"
+          BUILD_TOOLS="${ANDROID_SDK_ROOT}/build-tools/36.0.0"
           TAG="${GITHUB_REF_NAME:-manual}"
           UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED="${RUNNER_TEMP}/Rufid-${TAG}-aligned.apk"
@@ -104,7 +104,7 @@ jobs:
             --clobber
 
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: rufid-release-${{ github.ref_name }}
           path: |

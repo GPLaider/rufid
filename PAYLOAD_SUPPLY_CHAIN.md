@@ -47,7 +47,7 @@ export ANDROID_API=24
 gradle --no-daemon :app:assembleDebug
 ```
 
-The local build host used Android NDK r29 (`29.0.14206865`) and Android SDK platform/build-tools 35. wimlib is patched during the scripted build for Android Bionic gaps around `glob()` and `futimes`/`lutimes`; 7-Zip-JBinding is patched to build against SDK 35 and the installed NDK r29.
+The local build host used Android NDK r29 (`29.0.14206865`) and Android SDK platform/build-tools 36. wimlib is patched during the scripted build for Android Bionic gaps around `glob()` and `futimes`/`lutimes`; 7-Zip-JBinding is patched to build against SDK 36 and the installed NDK r29.
 
 UEFI:NTFS image generation is normalized for reproducibility by pinning FAT metadata and directory-entry timestamps after image creation.
 

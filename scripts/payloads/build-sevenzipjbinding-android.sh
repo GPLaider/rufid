@@ -9,7 +9,7 @@ need git
 need gradle
 
 sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
-if [[ ! -d "$sdk_root/platforms/android-35" || ! -x "$sdk_root/build-tools/35.0.0/aapt" ]]; then
+if [[ ! -d "$sdk_root/platforms/android-36" || ! -x "$sdk_root/build-tools/36.0.0/aapt" ]]; then
   echo "Android Linux SDK platform/build-tools missing under $sdk_root." >&2
   echo "Run scripts/wsl/install-android-sdk-linux.sh first, or set ANDROID_HOME." >&2
   exit 1
@@ -45,7 +45,7 @@ EOF
 
 root_gradle_file="$src/build.gradle"
 upstream_agp="classpath 'com.android.tools.build:gradle:8.11.2'"
-target_agp="classpath 'com.android.tools.build:gradle:8.7.3'"
+target_agp="classpath 'com.android.tools.build:gradle:8.13.2'"
 if grep -Fq "$upstream_agp" "$root_gradle_file"; then
   sed -i "s/$upstream_agp/$target_agp/" "$root_gradle_file"
 elif ! grep -Fq "$target_agp" "$root_gradle_file"; then
@@ -54,8 +54,8 @@ elif ! grep -Fq "$target_agp" "$root_gradle_file"; then
 fi
 
 gradle_file="$src/sevenzipjbinding/build.gradle"
-sed -i 's/compileSdkVersion 36/compileSdkVersion 35/' "$gradle_file"
-sed -i 's/targetSdkVersion 36/targetSdkVersion 35/' "$gradle_file"
+sed -i -E 's/compileSdkVersion [0-9]+/compileSdkVersion 36/' "$gradle_file"
+sed -i -E 's/targetSdkVersion [0-9]+/targetSdkVersion 36/' "$gradle_file"
 if grep -q 'ndkVersion "' "$gradle_file"; then
   sed -i "s/ndkVersion \".*\"/ndkVersion \"$ndk_version\"/" "$gradle_file"
 else

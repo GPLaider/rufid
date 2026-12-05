@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-test-and-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
+
+      - name: Install Gradle 8.14.3
+        env:
+          GRADLE_SHA256: bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531
+        run: |
+          GRADLE_ZIP="${RUNNER_TEMP}/gradle-8.14.3-bin.zip"
+          curl -fsSLo "${GRADLE_ZIP}" \
+            https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          printf '%s  %s\n' "${GRADLE_SHA256}" "${GRADLE_ZIP}" | sha256sum -c -
+          unzip -q "${GRADLE_ZIP}" -d "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/gradle-8.14.3/bin" >> "${GITHUB_PATH}"
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Unit test and lint
+        run: >
+          gradle --no-daemon
+          --project-prop=rufid.includePayloads=false
+          :app:testDebugUnitTest :app:lintDebug
+
+  shellcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
+
+      - name: Lint payload and F-Droid scripts
+        run: shellcheck -x -S warning scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh

@@ -39,8 +39,8 @@ yes | "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk_root" --l
 set -o pipefail
 "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk_root" \
   "platform-tools" \
-  "platforms;android-35" \
-  "build-tools;35.0.0"
+  "platforms;android-36" \
+  "build-tools;36.0.0"
 
 profile_file="/etc/profile.d/rufid-android-sdk.sh"
 if [[ -w "$(dirname "$profile_file")" ]]; then
