@@ -1,6 +1,8 @@
 package io.github.rufid.core
 
-interface SeekableBlockDevice {
+import java.io.Closeable
+
+interface SeekableBlockDevice : Closeable {
     val blockSize: Int
     val sizeBytes: Long
 
@@ -8,6 +10,6 @@ interface SeekableBlockDevice {
     fun read(buffer: ByteArray, offset: Int, length: Int): Int
     fun write(buffer: ByteArray, offset: Int, length: Int)
     fun flush()
-    fun close()
+    override fun close()
 }
 

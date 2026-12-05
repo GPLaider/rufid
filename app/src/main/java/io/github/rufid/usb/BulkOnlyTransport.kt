@@ -89,6 +89,55 @@ class BulkOnlyTransport(
         }
     }
 
+    /**
+     * Low-level BOT transfer for diagnostic/pass-through commands (SAT, NVMe
+     * bridges, INQUIRY, VERIFY). Returns CSW status, actual transferred bytes,
+     * and full 32-byte sense data (so SAT ATA Return Descriptors are preserved)
+     * without throwing on CHECK CONDITION or non-zero residue.
+     */
+    fun rawCommand(
+        commandBlock: ByteArray,
+        data: ByteArray?,
+        dataLength: Int,
+        dataIn: Boolean,
+    ): ScsiTransferResult {
+        require(dataLength == 0 || data != null)
+        require(data == null || dataLength <= data.size)
+
+        val commandTag = tag.getAndIncrement()
+        sendCbw(commandTag, commandBlock, dataLength, dataIn)
+
+        var transferred = 0
+        if (dataLength > 0 && data != null) {
+            val endpoint = if (dataIn) device.inEndpoint else device.outEndpoint
+            val result = transferData(endpoint, data, dataLength)
+            if (result < 0) {
+                // Endpoint may have stalled on unsupported pass-through opcode; clear halt before reading CSW.
+                runCatching { clearHalt(endpoint.address) }
+            } else {
+                transferred = result
+            }
+        }
+
+        val csw = readCsw(commandTag)
+        if (csw.status == BulkOnlyConstants.CSW_STATUS_PHASE_ERROR) {
+            runCatching { resetRecovery() }
+        }
+        val senseBytes = if (csw.status != BulkOnlyConstants.CSW_STATUS_PASSED &&
+            (commandBlock.firstOrNull()?.toInt()?.and(0xff) ?: -1) != Scsi.REQUEST_SENSE
+        ) {
+            requestRawSenseOrNull(32)
+        } else {
+            null
+        }
+        return ScsiTransferResult(
+            cswStatus = csw.status,
+            residue = csw.residue,
+            bytesTransferred = transferred,
+            senseBytes = senseBytes,
+        )
+    }
+
     private fun sendCbw(commandTag: Int, commandBlock: ByteArray, dataLength: Int, dataIn: Boolean) {
         require(commandBlock.size <= 16)
 
@@ -173,19 +222,21 @@ class BulkOnlyTransport(
     }
 
     private fun requestSenseOrNull(): ScsiSense? {
-        val senseBytes = ByteArray(18)
+        val raw = requestRawSenseOrNull(18) ?: return null
+        return ScsiSense.parse(raw)
+    }
+
+    private fun requestRawSenseOrNull(allocationLength: Int): ByteArray? {
+        val senseBytes = ByteArray(allocationLength)
         val commandTag = tag.getAndIncrement()
         return try {
             sendCbw(commandTag, Scsi.requestSense(senseBytes.size), senseBytes.size, dataIn = true)
             val transferred = transferData(device.inEndpoint, senseBytes, senseBytes.size)
             val csw = readCsw(commandTag)
-            if (transferred <= 0 ||
-                csw.status != BulkOnlyConstants.CSW_STATUS_PASSED ||
-                csw.residue != 0L
-            ) {
+            if (transferred <= 0 || csw.status != BulkOnlyConstants.CSW_STATUS_PASSED) {
                 null
             } else {
-                ScsiSense.parse(senseBytes.copyOf(transferred))
+                senseBytes.copyOf(transferred)
             }
         } catch (_: IOException) {
             null

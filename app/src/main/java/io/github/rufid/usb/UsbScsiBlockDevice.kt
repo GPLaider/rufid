@@ -9,7 +9,7 @@ import java.nio.ByteOrder
 class UsbScsiBlockDevice(
     private val connection: UsbDeviceConnection,
     private val device: UsbMassStorageDevice,
-) : SeekableBlockDevice {
+) : SeekableBlockDevice, ScsiPassthrough {
     private val transport = BulkOnlyTransport(connection, device)
     private var positionBytes = 0L
     private var lastBlockAddress = 0L
@@ -133,6 +133,13 @@ class UsbScsiBlockDevice(
             throw IOException(error.usbFlushFailureMessage(positionBytes), error)
         }
     }
+
+    override fun execute(
+        commandBlock: ByteArray,
+        data: ByteArray?,
+        dataLength: Int,
+        dataIn: Boolean,
+    ): ScsiTransferResult = transport.rawCommand(commandBlock, data, dataLength, dataIn)
 
     override fun close() {
         runCatching { connection.releaseInterface(device.usbInterface) }
