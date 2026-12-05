@@ -123,6 +123,7 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [Security policy](SECURITY.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Virtual Windows boot validation](docs/VIRTUAL_BOOT_VALIDATION.md)
+- [Release notes v0.3.0](release-notes-v0.3.0.md)
 - [Release notes v0.2.1](release-notes-v0.2.1.md)
 - [Release notes v0.1.2](release-notes-v0.1.2.md)
 - [Release notes v0.1.1](release-notes-v0.1.1.md)
@@ -132,7 +133,7 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 - Package: `io.github.rufid`
 - App name: `Rufid`
-- Version: `0.2.1`
+- Version: `0.3.0`
 - Minimum Android SDK: 24
 - Target Android SDK: 36
 - License: `GPL-3.0-or-later`

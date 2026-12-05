@@ -1,15 +1,21 @@
-Rufid turns an Android phone into a practical USB boot-media tool.
+Rufid turns an Android phone into a clean, GPLv3 USB boot-media, formatting, drive-health, and recovery toolkit over USB OTG.
 
-It writes local ISO/IMG files to attached USB mass-storage devices, streams direct image URLs, creates a small FreeDOS drive, verifies written media, inspects boot records, runs read benchmarks, backs up a USB device to an Android document, extracts ZIP files, and recovers used boot media back into a normal FAT32 or exFAT drive.
+Write and Boot:
+- Write raw ISO/IMG and gzip-compressed .img.gz images with optional automatic read-back verification.
+- Create Windows installer USB drives as FAT32 (with source-built wimlib install.wim splitting) or NTFS MBR/GPT with UEFI:NTFS, plus optional autounattend.xml customizations.
+- Stream direct image URLs with SHA-256 verification and official checksum lookup, write source-built FreeDOS, and back up drives to .img or .img.gz.
 
-Windows installer ISOs can be written as a FAT32 UEFI layout, with install.wim split when it exceeds the FAT32 file-size limit, or as an NTFS data volume with an MBR or GPT UEFI:NTFS helper layout. These paths have been booted to the Windows Setup language screen in QEMU/OVMF. Physical USB controllers and PC firmware remain a separate compatibility test surface.
+Format and Integrity:
+- Format USB drives as FAT16, FAT32, exFAT, or NTFS on MBR or GPT, including dual-partition layouts and post-write metadata verification.
+- Run destructive F3-style fake-capacity detection and format counterfeit drives to their verified real capacity.
+- Check FAT32/exFAT metadata, clear dirty flags on opt-in, and run read or write+read benchmarks.
 
-The main workflow is phone-first: select a USB device, inspect it, choose an ISO/IMG, URL, or FreeDOS source, review the plan, write, and verify. Direct URL mode includes quick access to official source pages for Windows, Ubuntu, Fedora, Debian, Linux Mint, Arch Linux, and openSUSE; it does not bundle those operating system images.
+Drive Health and Rescue:
+- Probe USB enclosure capabilities, read SATA SMART (SAT-16/SAT-12) and NVMe bridge health logs, and trigger drive self-tests.
+- Run read-only surface scans with latency tracking and 60 C thermal protection, resumable ddrescue-style rescue copy, and guarded HDD-only bad-sector write-back.
 
-Destructive USB actions are guarded by an explicit plan screen and confirmation. Rufid shows the selected USB device, size, and available hardware identifiers before write or recovery operations. It is designed for external USB mass-storage devices, not internal Android storage.
+Read-Only Browse and Recovery:
+- Browse and extract files from FAT32, exFAT, and NTFS partitions directly over USB OTG without modifying the drive.
+- Recover deleted FAT32, exFAT, and NTFS files or carve common raw file signatures into a selected Android folder.
 
-Rufid has no ad SDK, analytics SDK, billing SDK, Firebase dependency, cloud account system, or remote crash-reporting SDK. Error reports stay local on the device.
-
-The F-Droid build path packages the boot payload set from auditable inputs. FreeDOS is assembled from source-built FreeDOS kernel, FreeCOM, SYS, and boot sector artifacts. UEFI:NTFS, wimlib, NTFS-3G tools, and 7-Zip-JBinding are staged from pinned upstream source paths, and the 7-Zip-JBinding Android build excludes RAR/unRAR native sources. No payload is extracted from an opaque third-party APK.
-
-USB recovery is a metadata quick-wipe plus FAT32 or exFAT format flow. It is useful for returning a boot USB to normal storage use, but it is not secure erase and not a full-disk wipe.
+Rufid has no ads, analytics, billing SDKs, Firebase dependencies, or accounts, and builds its native payloads from pinned upstream sources for F-Droid.

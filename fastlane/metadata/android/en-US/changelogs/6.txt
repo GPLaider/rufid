@@ -1,0 +1,6 @@
+- 4-tab toolkit UI: Write, Format, Health, and Recover.
+- Windows autounattend.xml options, auto-verify, .img.gz backup/restore, and URL SHA-256 lookup.
+- FAT16, GPT, multi-partition, and NTFS formatting; fake-capacity test; FAT32/exFAT check.
+- SATA SMART, NVMe bridge health, surface scan, resumable rescue copy, and guarded HDD bad-sector rewrite.
+- Pure-Kotlin read-only FAT32/exFAT/NTFS browser, deleted file recovery, and raw carver.
+- Android SDK 36 / AGP 8.13.2 / API 24 fixes.
