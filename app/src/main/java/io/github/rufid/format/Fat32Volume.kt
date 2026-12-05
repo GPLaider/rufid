@@ -122,6 +122,16 @@ class Fat32VolumeBuilder(
             putLeInt(bytes, 8, 0x0fffffff)
         }
 
+    /**
+     * First root-directory sector containing a volume-label entry (attr 0x08)
+     * matching the boot-sector label, so fsck sees a consistent volume label.
+     */
+    fun rootDirSector(layout: Fat32Layout = layout()): ByteArray =
+        ByteArray(layout.sectorSize).also { bytes ->
+            putAscii(bytes, 0, normalizedLabel(), 11)
+            bytes[11] = 0x08
+        }
+
     private fun chooseSectorsPerCluster(totalSectors: Long): Int {
         val candidates = intArrayOf(128, 64, 32, 16, 8, 4, 2, 1)
         return candidates.firstOrNull { sectorsPerCluster ->
@@ -247,7 +257,10 @@ class Fat32Formatter(
         }
 
         val rootStart = layout.reservedSectors.toLong() + (layout.fatCount.toLong() * layout.sectorsPerFat)
-        for (sector in 0 until layout.sectorsPerCluster) writeRelativeSector(rootStart + sector, zero)
+        val rootDir = builder.rootDirSector(layout)
+        for (sector in 0 until layout.sectorsPerCluster) {
+            writeRelativeSector(rootStart + sector, if (sector == 0) rootDir else zero)
+        }
         blockDevice.flush()
         onProgress(Progress(totalWrites, totalWrites, Progress.Phase.Finished))
     }

@@ -32,6 +32,19 @@ class UsbRecoveryFormatterTest {
         assertEquals("FAT32   ", device.bytes.decodeAscii(bootOffset + 82, 8))
         assertEquals("USB DRIVE  ", device.bytes.decodeAscii(bootOffset + 71, 11))
 
+        // The root directory must open with a volume-label entry (attr 0x08)
+        // matching the boot-sector label, or fsck.fat flags the volume.
+        val fat32Layout = Fat32VolumeBuilder(plan.partitionPlan).layout()
+        val rootOffset = ((plan.partitionPlan.startSector +
+            fat32Layout.reservedSectors +
+            fat32Layout.fatCount * fat32Layout.sectorsPerFat) * device.blockSize).toInt()
+        assertEquals("USB DRIVE  ", device.bytes.decodeAscii(rootOffset, 11))
+        assertEquals(0x08.toByte(), device.bytes[rootOffset + 11])
+        assertTrue(
+            device.bytes.copyOfRange(rootOffset + 32, rootOffset + device.blockSize)
+                .all { it == 0.toByte() },
+        )
+
         val lastSector = device.bytes.copyOfRange(device.bytes.size - device.blockSize, device.bytes.size)
         assertTrue(lastSector.all { it == 0.toByte() })
         assertTrue(device.flushed)

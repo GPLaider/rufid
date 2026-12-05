@@ -6,7 +6,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /** Result of a native helper process. */
@@ -135,20 +134,21 @@ class RealNtfsProcessLauncher(
                     }
                 } catch (t: Throwable) {
                     producerError.set(t)
-                    process.destroyForcibly()
+                    process.destroyForciblyCompat()
                 }
             } else {
                 process.outputStream.close()
             }
 
-            // Wait with cancel polling
-            while (!process.waitFor(200, TimeUnit.MILLISECONDS)) {
+            // Wait with cancel polling (Process.waitFor(timeout) requires API 26;
+            // minSdk is 24, so poll isAliveCompat + sleep instead).
+            while (process.isAliveCompat()) {
                 val prod = producerError.get()
                 if (prod != null) break
                 try {
                     onCancelCheck?.invoke()
                 } catch (cancel: Exception) {
-                    process.destroyForcibly()
+                    process.destroyForciblyCompat()
                     joinDrain(outThread, errThread)
                     val result = snapshotResult(process, stdoutRef, stderrRef)
                     if (cancel is OperationCancelledException) {
@@ -162,20 +162,21 @@ class RealNtfsProcessLauncher(
                     result.asExceptionCause()?.let { wrapped.addSuppressed(it) }
                     throw wrapped
                 }
+                Thread.sleep(200)
             }
 
             // Ensure terminated if producer failed mid-stream
-            if (producerError.get() != null && process.isAlive) {
-                process.destroyForcibly()
-                process.waitFor(5, TimeUnit.SECONDS)
+            if (producerError.get() != null && process.isAliveCompat()) {
+                process.destroyForciblyCompat()
+                process.waitForCompat(5_000)
             }
 
             joinDrain(outThread, errThread)
             val exit = try {
                 process.exitValue()
             } catch (_: IllegalThreadStateException) {
-                process.destroyForcibly()
-                process.waitFor(5, TimeUnit.SECONDS)
+                process.destroyForciblyCompat()
+                process.waitForCompat(5_000)
                 process.exitValue()
             }
             val result = NtfsProcessResult(exit, stdoutRef.get(), stderrRef.get())
@@ -204,9 +205,9 @@ class RealNtfsProcessLauncher(
             }
             return result
         } catch (t: Throwable) {
-            if (process.isAlive) {
-                process.destroyForcibly()
-                runCatching { process.waitFor(5, TimeUnit.SECONDS) }
+            if (process.isAliveCompat()) {
+                process.destroyForciblyCompat()
+                runCatching { process.waitForCompat(5_000) }
             }
             joinDrain(outThread, errThread)
             // Preserve original cause chain
@@ -215,6 +216,32 @@ class RealNtfsProcessLauncher(
                 else -> throw IOException("Native tool failed", t)
             }
         }
+    }
+
+    /** API 24-compatible isAlive (Process.isAlive requires API 26). */
+    private fun Process.isAliveCompat(): Boolean = try {
+        exitValue()
+        false
+    } catch (_: IllegalThreadStateException) {
+        true
+    }
+
+    /**
+     * API 24-compatible force kill. Process.destroyForcibly() requires API 26,
+     * so destroy() is followed by a bounded exit poll.
+     */
+    private fun Process.destroyForciblyCompat() {
+        destroy()
+        waitForCompat(2_000)
+    }
+
+    /** API 24-compatible bounded wait (Process.waitFor(timeout) requires API 26). */
+    private fun Process.waitForCompat(timeoutMillis: Long): Boolean {
+        val deadline = System.nanoTime() + timeoutMillis * 1_000_000L
+        while (isAliveCompat() && System.nanoTime() < deadline) {
+            Thread.sleep(20)
+        }
+        return !isAliveCompat()
     }
 
     private fun joinDrain(outThread: Thread, errThread: Thread) {
@@ -227,7 +254,7 @@ class RealNtfsProcessLauncher(
         stdoutRef: AtomicReference<String>,
         stderrRef: AtomicReference<String>,
     ): NtfsProcessResult {
-        val exit = if (process.isAlive) {
+        val exit = if (process.isAliveCompat()) {
             -1
         } else {
             runCatching { process.exitValue() }.getOrDefault(-1)
