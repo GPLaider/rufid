@@ -36,7 +36,7 @@ Captured from a Samsung Z Flip test device in dark mode.
 - Raw ISO/IMG writing to the selected USB target.
 - Manual verification against the selected image.
 - Packaged source-built FreeDOS write mode.
-- Direct URL-to-USB streaming mode.
+- Direct URL-to-USB streaming mode with optional expected SHA-256 verification.
 - `or select current ISO` picker with Windows, Ubuntu, Fedora, Debian, Linux Mint, Arch Linux, and openSUSE entries.
 - Whole-device backup to an Android document.
 - Read benchmark and read-only capacity probe.
@@ -81,11 +81,11 @@ See [PAYLOAD_SUPPLY_CHAIN.md](PAYLOAD_SUPPLY_CHAIN.md), [payloads/README.md](pay
 
 ## Build From Source
 
-The local build setup uses Android SDK/ADB and Gradle 8.9 under the surrounding workspace `work/tools` directory.
+Building requires JDK 21, Android SDK platform/build-tools 36, and Gradle 8.14.3.
 
 Full Android verification:
 
-```powershell
+```bash
 gradle --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
 ```
 
@@ -98,8 +98,8 @@ gradle --no-daemon :app:assembleRelease
 
 Source-only developer smoke check:
 
-```powershell
-gradle --no-daemon --project-prop=rufid.includePayloads=false :app:assembleDebug
+```bash
+gradle --no-daemon -Prufid.includePayloads=false :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
 ## Device Write Test
@@ -108,21 +108,17 @@ The current local audit installed and launched Rufid on a Samsung Z Flip `SM-F76
 
 The same SanDisk drive was then recovered from FreeDOS media into one MBR exFAT volume from Rufid on the Z Flip. Rufid verified the MBR, exFAT main boot sector, checksum sector, and backup boot sector, then read-only inspection reported `OEM: EXFAT` and file system `exFAT`. Rufid 0.1.1 fixes recovery volume-label derivation so USB generation strings such as `3.2Gen1` are not misread as capacity text.
 
-See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and [RUFID_AUDIT_REPORT.md](RUFID_AUDIT_REPORT.md).
+See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Documentation
 
-- [Clean implementation scope](CLEAN_IMPLEMENTATION_SCOPE.md)
 - [Implementation status](IMPLEMENTATION_STATUS.md)
-- [Audit report](RUFID_AUDIT_REPORT.md)
 - [Payload supply chain](PAYLOAD_SUPPLY_CHAIN.md)
 - [F-Droid notes](FDROID.md)
-- [F-Droid submission tracker](SUBMIT_TO_FDROID.md)
 - [Asset provenance](ASSET_PROVENANCE.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
-- [Positioning notes](MARKETING.md)
 - [Virtual Windows boot validation](docs/VIRTUAL_BOOT_VALIDATION.md)
 - [Release notes v0.2.1](release-notes-v0.2.1.md)
 - [Release notes v0.1.2](release-notes-v0.1.2.md)
@@ -135,5 +131,5 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and [RUFID_AUDIT_REPORT
 - App name: `Rufid`
 - Version: `0.2.1`
 - Minimum Android SDK: 24
-- Target Android SDK: 35
+- Target Android SDK: 36
 - License: `GPL-3.0-or-later`

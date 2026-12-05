@@ -33,10 +33,10 @@ Avoid adding ads, telemetry, account systems, closed-source binaries, prebuilt n
 
 ## Local Checks
 
-Run the normal Android verification before sending a pull request:
+Run the normal Android verification before sending a pull request (requires JDK 21, Android SDK 36, and Gradle 8.14.3):
 
-```powershell
-..\..\work\tools\gradle-8.9\bin\gradle.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
+```bash
+gradle --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
 ```
 
 For payload and F-Droid work, run the staging script in a Linux/WSL build host:
@@ -46,13 +46,13 @@ export ANDROID_NDK_HOME=/opt/android/android-ndk-r29
 export ANDROID_HOME=/opt/android/sdk
 export ANDROID_SDK_ROOT=/opt/android/sdk
 bash ./scripts/fdroid/stage-source-payloads.sh
-../../work/tools/gradle-8.9/bin/gradle :app:assembleRelease
+gradle --no-daemon :app:assembleRelease
 ```
 
 If `shellcheck` is available:
 
 ```bash
-shellcheck -x -P scripts/payloads scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh
+shellcheck -x -S warning scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
 ```
 
 ## Project Constraints
