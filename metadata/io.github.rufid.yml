@@ -1,7 +1,8 @@
 Categories:
   - System
 License: GPL-3.0-or-later
-AuthorName: Rufid contributors
+AuthorName: GPLaider
+AuthorWebSite: https://github.com/GPLaider
 SourceCode: https://github.com/GPLaider/rufid
 IssueTracker: https://github.com/GPLaider/rufid/issues
 Changelog: https://github.com/GPLaider/rufid/releases
@@ -33,7 +34,7 @@ Builds:
 
   - versionName: 0.3.0
     versionCode: 6
-    commit: b78bc43cb7f9a6590c348636bcb7a2a93225fbc6
+    commit: 32143529ab987dc61ef103eff62933b588eca294
     subdir: app
     sudo:
       - apt-get update
