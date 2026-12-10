@@ -7,11 +7,15 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-release:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       ANDROID_API: "24"
       NDK_VERSION: "29.0.14206865"
@@ -104,6 +108,12 @@ jobs:
             "Rufid-${GITHUB_REF_NAME}.apk" \
             "Rufid-${GITHUB_REF_NAME}.apk.sha256" \
             --clobber
+
+      - name: Attest build provenance for tagged release APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: Rufid-${{ github.ref_name }}.apk
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

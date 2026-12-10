@@ -1,0 +1,71 @@
+name: CodeQL
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (java-kotlin)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      - name: Install Gradle 8.14.3
+        env:
+          GRADLE_SHA256: bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531
+        run: |
+          GRADLE_ZIP="${RUNNER_TEMP}/gradle-8.14.3-bin.zip"
+          curl -fsSLo "${GRADLE_ZIP}" \
+            https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          printf '%s  %s\n' "${GRADLE_SHA256}" "${GRADLE_ZIP}" | sha256sum -c -
+          unzip -q "${GRADLE_ZIP}" -d "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/gradle-8.14.3/bin" >> "${GITHUB_PATH}"
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: java-kotlin
+          build-mode: manual
+
+      - name: Build Android Kotlin/Java sources
+        run: >
+          gradle --no-daemon
+          --project-prop=rufid.includePayloads=false
+          :app:compileDebugJavaWithJavac :app:compileDebugKotlin
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: "/language:java-kotlin"

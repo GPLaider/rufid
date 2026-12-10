@@ -17,7 +17,11 @@ F-Droid builds are produced from source and signed by F-Droid. GitHub release ar
 
 Do not post exploit details, private files, tokens, signing material, or destructive proof-of-concept steps in a public issue.
 
-Use GitHub private vulnerability reporting or the security advisory flow if it is available on this repository. If that flow is unavailable, open a minimal public issue saying a security report is available and include only:
+GitHub Private Vulnerability Reporting is enabled on this repository. Please submit sensitive reports privately through:
+
+- **Private Security Advisory:** https://github.com/GPLaider/rufid/security/advisories/new
+
+If that flow is unavailable, open a minimal public issue saying a security report is available and include only:
 
 - affected Rufid version
 - install source, such as F-Droid, GitHub release, or local build
