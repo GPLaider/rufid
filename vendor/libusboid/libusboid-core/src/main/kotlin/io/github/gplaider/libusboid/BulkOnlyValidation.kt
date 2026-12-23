@@ -1,9 +1,9 @@
-package io.github.rufid.usb
+package io.github.gplaider.libusboid
 
 import java.io.IOException
 
 /**
- * Pure USB BOT validation helpers (no Android types) for unit tests and transport checks.
+ * Pure USB BOT and geometry validation helpers (no Android types).
  */
 internal object BulkOnlyValidation {
     /**
@@ -45,9 +45,9 @@ internal object BulkOnlyValidation {
             "residue=$residue dataLength=$dataLength"
 
     /**
-     * setInterface policy for Rufid BOT open:
+     * setInterface policy for BOT open:
      * - alternateSetting 0 (default BOT iface from discovery): best-effort if setInterface fails
-     *   after a successful claimInterface of the same UsbInterface (already claimed default alt).
+     *   after a successful claimInterface of the same interface (default alt already claimed).
      * - non-zero alternateSetting: hard failure — BOT alt must be selected explicitly.
      */
     fun setInterfaceFailureIsHard(alternateSetting: Int): Boolean = alternateSetting != 0
@@ -55,6 +55,33 @@ internal object BulkOnlyValidation {
     fun setInterfaceHardFailureMessage(alternateSetting: Int, interfaceId: Int): String =
         "Failed to setInterface for BOT alternate setting: " +
             "interfaceId=$interfaceId alternateSetting=$alternateSetting"
+
+    fun isValidBlockSize(blockSize: Int): Boolean =
+        blockSize in BulkOnlyConstants.MIN_BLOCK_SIZE..BulkOnlyConstants.MAX_BLOCK_SIZE &&
+            (blockSize and (blockSize - 1)) == 0
+
+    fun checkedBlockCount(lastBlockAddress: Long): Long {
+        if (lastBlockAddress < 0L || lastBlockAddress == Long.MAX_VALUE) {
+            throw IOException("Invalid SCSI last block address: $lastBlockAddress")
+        }
+        return lastBlockAddress + 1L
+    }
+
+    fun checkedCapacityBytes(lastBlockAddress: Long, blockSize: Int): Long {
+        if (!isValidBlockSize(blockSize)) {
+            throw IOException(
+                "Unsupported SCSI block size: $blockSize " +
+                    "(expected power of two in ${BulkOnlyConstants.MIN_BLOCK_SIZE}..${BulkOnlyConstants.MAX_BLOCK_SIZE})",
+            )
+        }
+        val blockCount = checkedBlockCount(lastBlockAddress)
+        if (blockCount > Long.MAX_VALUE / blockSize) {
+            throw IOException(
+                "Device capacity overflows signed 64-bit byte count: blockCount=$blockCount blockSize=$blockSize",
+            )
+        }
+        return blockCount * blockSize
+    }
 }
 
 internal fun requireZeroLengthControlOk(

@@ -33,7 +33,8 @@ Captured from a Samsung Z Flip test device in dark mode.
 ## Current Features
 
 - **Write & Boot (`WRITE` tab)**:
-  - Raw ISO/IMG and `.img.gz` writing to USB mass-storage devices with optional automatic read-back verification.
+  - Raw ISO/IMG and `.img.gz` writes use [libusboid](vendor/libusboid/) to read back each batch. A second pass against the source is on by default and required for extended modes.
+  - `READ CHECK` compares reads without writing to the drive. Start with Adaptive. Peak and Direct are experimental on Android 9 and later. A successful read check cannot establish write compatibility.
   - Windows installer ISO extraction to FAT32 (with source-built wimlib `install.wim` splitting) or NTFS MBR/GPT with UEFI:NTFS, plus optional `autounattend.xml` Setup customizations (hardware requirement bypass, online MS account bypass, auto-BitLocker disable, privacy prompt skip).
   - Direct URL-to-USB streaming with expected SHA-256 verification and automatic official checksum manifest lookup across Linux and rescue ISO entries.
   - Packaged source-built FreeDOS write mode and raw/gzip (`.img` / `.img.gz`) whole-device backup.
@@ -102,12 +103,14 @@ gradle --no-daemon :app:assembleRelease
 Source-only developer smoke check:
 
 ```bash
-gradle --no-daemon -Prufid.includePayloads=false :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+gradle --no-daemon -Prufid.includePayloads=false :libusboid-core:test :libusboid-android:testDebugUnitTest :libusboid-android:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
-## Device Write Test
+The default comparison path uses Kotlin. To build the optional native readback comparator, set `ANDROID_NDK_HOME` and add `-Prufid.nativeReadback=true`. See the [USB transport notes](docs/USB_BOT_COMPATIBILITY.md) for write recovery and verification behavior.
 
-The current local audit installed and launched Rufid on a Samsung Z Flip `SM-F766N`, Android `16`/API `36`, through wireless ADB. Rufid detected a `USB SanDisk 3.2Gen1` drive with `57.3 GiB` capacity, wrote the packaged FreeDOS image to it, and the drive was then checked on a PC. The previous USB contents/partition information were replaced and the drive presented as FreeDOS media. Rufid's read-only inspection also detected FAT16/FreeDOS evidence: `FRDOS5.1`, volume label `FD14-LITE`, boot signature `55 AA`, and a bootable partition.
+## Device Write Test Before the libusboid Integration
+
+An earlier test installed and launched Rufid on a Samsung Z Flip `SM-F766N`, Android `16`/API `36`, through wireless ADB. Rufid detected a `USB SanDisk 3.2Gen1` drive with `57.3 GiB` capacity, wrote the packaged FreeDOS image to it, and the drive was then checked on a PC. The previous USB contents/partition information were replaced and the drive presented as FreeDOS media. Rufid's read-only inspection also detected FAT16/FreeDOS evidence: `FRDOS5.1`, volume label `FD14-LITE`, boot signature `55 AA`, and a bootable partition.
 
 The same SanDisk drive was then recovered from FreeDOS media into one MBR exFAT volume from Rufid on the Z Flip. Rufid verified the MBR, exFAT main boot sector, checksum sector, and backup boot sector, then read-only inspection reported `OEM: EXFAT` and file system `exFAT`. Rufid 0.1.1 fixes recovery volume-label derivation so USB generation strings such as `3.2Gen1` are not misread as capacity text.
 

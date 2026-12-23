@@ -1,5 +1,7 @@
 package io.github.rufid.usb
 
+import io.github.gplaider.libusboid.BulkOnlyConstants
+
 /**
  * Low-level SCSI BOT transfer result returned by pass-through commands
  * (SAT ATA PASS-THROUGH, NVMe vendor pass-through, INQUIRY, VERIFY).

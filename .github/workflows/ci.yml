@@ -45,6 +45,7 @@ jobs:
         run: >
           gradle --no-daemon
           --project-prop=rufid.includePayloads=false
+          :libusboid-core:test :libusboid-android:testDebugUnitTest :libusboid-android:lintDebug
           :app:testDebugUnitTest :app:lintDebug
 
   shellcheck:

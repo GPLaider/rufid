@@ -1,17 +1,31 @@
 package io.github.rufid.usb
 
-import java.io.IOException
+import io.github.gplaider.libusboid.android.UsbDeviceOpener as Engine
 
 object UsbDeviceOpener {
-    fun open(device: UsbMassStorageDevice): UsbScsiBlockDevice {
-        if (!device.manager.hasPermission(device.device)) {
-            throw SecurityException("Missing USB permission for ${device.label}")
+    fun open(
+        device: UsbMassStorageDevice, peak: Int = 0, extended: Boolean = false, largeWrites: Boolean = false,
+    ): UsbScsiBlockDevice {
+        if (peak == 4194304) {
+            require(extended)
+            val disk = if (largeWrites) Engine.openDirectImage(device) else Engine.openPagedReadOnly(device)
+            return UsbScsiBlockDevice(disk, peak)
         }
-
-        val connection = device.manager.openDevice(device.device)
-            ?: throw IOException("Failed to open ${device.label}")
-
-        return UsbScsiBlockDevice(connection, device).also { it.init() }
+        if (largeWrites) {
+            require(extended && (peak == 1048576 || peak == 262144))
+            return UsbScsiBlockDevice(Engine.openLargeVerifiedWrites(device, peak), peak)
+        }
+        if (extended) {
+            require(peak == 1048576 || peak == 262144)
+            return UsbScsiBlockDevice(Engine.openExtendedReadback(device, bytes = peak), peak)
+        }
+        return UsbScsiBlockDevice(if (peak == 0) Engine.open(device) else Engine.openGroupedStream(device, peak).also {
+            try {
+                it.enableQueuedReadback(adaptive = true)
+            } catch (failure: Throwable) {
+                it.close()
+                throw failure
+            }
+        }, peak)
     }
 }
-

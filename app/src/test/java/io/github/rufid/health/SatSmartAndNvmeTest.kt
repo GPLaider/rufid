@@ -1,6 +1,6 @@
 package io.github.rufid.health
 
-import io.github.rufid.usb.BulkOnlyConstants
+import io.github.gplaider.libusboid.BulkOnlyConstants
 import io.github.rufid.usb.Scsi
 import io.github.rufid.usb.ScsiPassthrough
 import io.github.rufid.usb.ScsiTransferResult

@@ -18,6 +18,26 @@ data class AndroidUriImageSource(
     fun open(contentResolver: ContentResolver): InputStream =
         requireNotNull(contentResolver.openInputStream(uri)) { "Unable to open $uri" }
 
+    /** Only system-local whole files may supply random-read hints for Direct. */
+    fun permitsLocalScan(file: FileInputStream): Boolean {
+        if (size < 25165824L || uri.scheme != ContentResolver.SCHEME_CONTENT) return false
+        if (uri.authority != "com.android.externalstorage.documents" &&
+            uri.authority != "com.android.providers.downloads.documents" &&
+            uri.authority != "com.android.providers.media.documents"
+        ) return false
+        return try {
+            val stat = android.system.Os.fstat(file.fd)
+            android.system.OsConstants.S_ISREG(stat.st_mode) && stat.st_size == size &&
+                file.channel.size() == size && file.channel.position() == 0L
+        } catch (_: android.system.ErrnoException) {
+            false
+        } catch (_: java.io.IOException) {
+            false
+        } catch (_: UnsupportedOperationException) {
+            false
+        }
+    }
+
     fun openSeekable(contentResolver: ContentResolver): AndroidSeekableByteSource =
         AndroidSeekableByteSource(
             requireNotNull(contentResolver.openFileDescriptor(uri, "r")) { "Unable to open $uri" },

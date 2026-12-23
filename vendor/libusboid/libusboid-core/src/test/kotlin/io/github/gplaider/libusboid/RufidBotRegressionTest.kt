@@ -1,4 +1,4 @@
-package io.github.rufid.usb
+package io.github.gplaider.libusboid
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,7 +7,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 
-class BulkOnlyValidationTest {
+class RufidBotRegressionTest {
     @Test
     fun cswResidueParsesAsUnsigned32Bit() {
         // Production uses ByteBuffer.int bits then parseCswResidueUnsigned (not a separate byte parser).
