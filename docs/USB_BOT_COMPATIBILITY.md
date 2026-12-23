@@ -31,12 +31,11 @@ while an app still needs to select and initialize the BOT setting explicitly.
 
 - Require exact 31-byte CBW and 13-byte CSW transfers.
 - Validate the CSW signature, tag, **unsigned 32-bit residue**, and status.
-- Status `PASSED` with **non-zero residue** is **not** success; fail with
-  command name, residue, and CBW `dataLength`.
+- Status `PASSED` with **non-zero residue** is **a failure for fixed-size block
+  I/O**; fail with command name, residue, and CBW `dataLength`.
 - On a stall or phase error, perform BOT reset recovery and clear both halts
   (control results checked as above).
-- CSW bulk IN failure: clear IN halt and **re-receive the same CSW once**. This
-  is completion recovery for the current command, not a new SCSI WRITE.
+- Only a negative synchronous CSW return permits clearing the IN halt and receiving the same status once more. A zero, short or oversized CSW fails. A queued completion must match the expected request and length.
 - **Do not re-issue a SCSI WRITE** after an ambiguous CSW loss: DATA OUT may
   already have completed. Surface unknown completion and require media verify
   before any higher-level retry.
@@ -44,14 +43,11 @@ while an app still needs to select and initialize the BOT setting explicitly.
 
 ## Rufid mapping
 
-`BulkOnlyTransport` uses synchronous `bulkTransfer`, validates CBW/CSW (including
-unsigned residue), checks zero-length control results for MASS_STORAGE_RESET and
-CLEAR_HALT, re-receives CSW once after IN clear-halt, and does **not** re-issue
-WRITE commands.
+Rufid's [USB adapter](../app/src/main/java/io/github/rufid/usb/UsbDeviceOpener.kt) opens devices through [libusboid](../vendor/libusboid/). The Android module owns the USB connection. The core module implements Bulk-Only Transport, SCSI commands, status validation and recovery. Ordinary operations use the default handle. The raw image writer and verifier can opt into additional transfer modes.
 
-`UsbScsiBlockDevice.init()` claims hard-fail, applies the `setInterface` policy
-above, runs BOT reset + clear-halt, then capacity. Write path chunks transfers
-and maps failures to unknown-completion errors without WRITE replay.
+For local raw images, Rufid reads back each verified batch. The second pass checks the full image against a reopened source. It is enabled by default and required for extended modes. If write completion is uncertain, stop using the handle. Reopen the device and verify its contents before deciding how to proceed. Never replay an ambiguous WRITE automatically.
+
+The [transport contract](https://github.com/GPLaider/libusboid/blob/ca05f28ea5cdc48ee6e232d873a6a3f15985f175/docs/USB_BOT_COMPATIBILITY.md) describes cache synchronization, queued reads, and the distinction between ordinary and verified writes.
 
 Ventoid's real-device investigation and upstream libaums report:
 https://github.com/magnusja/libaums/issues/438

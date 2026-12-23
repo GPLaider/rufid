@@ -10,6 +10,42 @@ val includePayloads = providers.gradleProperty("rufid.includePayloads")
     .map { !it.equals("false", ignoreCase = true) }
     .orElse(true)
 
+// Optional native comparison only. Plain Gradle builds remain Kotlin-only.
+val nativeReadback = providers.gradleProperty("rufid.nativeReadback")
+    .map { it.toBooleanStrict() }.orElse(false).get()
+val readbackLibs = layout.buildDirectory.dir("generated/readback-libs")
+val buildReadback = if (nativeReadback) {
+    val ndk = providers.environmentVariable("ANDROID_NDK_HOME").orNull
+        ?: error("Set ANDROID_NDK_HOME for -Prufid.nativeReadback=true")
+    val os = System.getProperty("os.name").lowercase()
+    val host = when {
+        os.contains("mac") -> "darwin-x86_64"
+        os.contains("windows") -> "windows-x86_64"
+        else -> "linux-x86_64"
+    }
+    val clang = file(ndk + "/toolchains/llvm/prebuilt/" + host + "/bin/" +
+        if (host.startsWith("windows")) "clang.exe" else "clang")
+    val source = file("src/main/cpp/rufid_readback.c")
+    val abis = mapOf(
+        "arm64-v8a" to "aarch64-linux-android24",
+        "armeabi-v7a" to "armv7a-linux-androideabi24",
+        "x86" to "i686-linux-android24",
+        "x86_64" to "x86_64-linux-android24",
+    )
+    abis.map { (abi, target) ->
+        tasks.register<Exec>("compileReadback" + abi.replace("-", "").replace("_", "")) {
+            val out = readbackLibs.get().file(abi + "/librufid_readback_v1.so").asFile
+            inputs.files(source, clang, file(ndk + "/source.properties"))
+            inputs.property("abi", target)
+            outputs.file(out)
+            commandLine(clang, "--target=" + target, "-std=c11", "-O3", "-fPIC", "-fvisibility=hidden",
+                "-Wall", "-Wextra", "-Werror", "-shared", "-Wl,-z,defs,-z,relro,-z,now",
+                "-Wl,-z,max-page-size=16384", "-Wl,--build-id=sha1", "-Wl,-soname," + out.name,
+                source, "-o", out)
+        }
+    }
+} else emptyList()
+
 android {
     namespace = "io.github.rufid"
     compileSdk = 36
@@ -22,6 +58,7 @@ android {
         versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "INCLUDE_PAYLOADS", includePayloads.get().toString())
+        buildConfigField("boolean", "NATIVE_READBACK", nativeReadback.toString())
     }
 
     buildFeatures {
@@ -49,12 +86,15 @@ android {
         }
     }
 
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     lint {
         checkTestSources = false
     }
 
     sourceSets {
         getByName("main") {
+            if (nativeReadback) jniLibs.srcDir(readbackLibs)
             if (includePayloads.get()) {
                 java.srcDir("src/payloads/java")
                 assets.srcDir(rootProject.layout.projectDirectory.dir("payloads/out/assets"))
@@ -71,7 +111,9 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":libusboid-android"))
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     val sevenZipAar = rootProject.layout.projectDirectory.file("payloads/out/aar/sevenzipjbinding.aar").asFile
@@ -134,7 +176,7 @@ tasks.register("verifyPayloadStage") {
 }
 
 tasks.named("preBuild") {
-    dependsOn("verifyPayloadStage")
+    dependsOn("verifyPayloadStage", buildReadback)
 }
 
 tasks.configureEach {

@@ -24,6 +24,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.AdapterView
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
@@ -32,7 +33,6 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.rufid.core.BlockDeviceBackup
-import io.github.rufid.core.BlockDeviceVerifier
 import io.github.rufid.core.BootMediaInspector
 import io.github.rufid.core.ByteFormatter
 import io.github.rufid.core.CancellationToken
@@ -86,7 +86,15 @@ import io.github.rufid.partition.UefiNtfsSecureBootVerifier
 import io.github.rufid.storage.AndroidUriImageSource
 import io.github.rufid.storage.SafTreeArchiveSink
 import io.github.rufid.usb.UsbDeviceOpener
+import io.github.gplaider.libusboid.ReadbackPath
+import io.github.gplaider.libusboid.ReadSizePath
+import io.github.gplaider.libusboid.compareReadSizes
+import io.github.gplaider.libusboid.android.UsbDeviceOpener as UsbEngine
 import io.github.rufid.usb.UsbMassStorageDevice
+import io.github.rufid.usb.UsbScsiBlockDevice
+import io.github.rufid.usb.UsbTarget
+import io.github.rufid.usb.target
+import io.github.rufid.usb.selectTarget
 import io.github.rufid.ui.BrowseAndRecoverController
 import io.github.rufid.ui.FormatAndTestController
 import io.github.rufid.ui.HealthAndRescueController
@@ -169,6 +177,18 @@ class MainActivity : Activity() {
     private var selectedImage: AndroidUriImageSource? = null
     private var selectedBackupOutput: Uri? = null
     private var backupCompressGzip: Boolean = false
+    private var explicitTarget: UsbTarget? = null
+    private var usbGeneration = 0
+    private lateinit var rawOptions: LinearLayout
+    private var rawPicker: android.widget.Spinner? = null
+    private val peakBytes: Int get() = when (rawPicker?.selectedItemPosition) {
+        1, 4, 6 -> 262144
+        2, 3, 5 -> 1048576
+        7 -> 4194304
+        else -> 0
+    }
+    private val extendedReadback: Boolean get() = (rawPicker?.selectedItemPosition ?: 0) in 3..7
+    private val largeWriteBatch: Boolean get() = (rawPicker?.selectedItemPosition ?: 0) in 5..7
     private var autoVerifyAfterWrite: Boolean = true
     private var windowsCustomizations: WindowsCustomizationOptions = WindowsCustomizationOptions()
     private var activeTab: RufidTab = RufidTab.Write
@@ -193,6 +213,7 @@ class MainActivity : Activity() {
     private lateinit var healthController: HealthAndRescueController
     private lateinit var recoverController: BrowseAndRecoverController
 
+    private lateinit var mainScroll: ScrollView
     private lateinit var statusText: TextView
     private lateinit var imageText: TextView
     private lateinit var deviceText: TextView
@@ -225,7 +246,12 @@ class MainActivity : Activity() {
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED,
-                UsbManager.ACTION_USB_DEVICE_DETACHED -> refreshDevices()
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    usbGeneration++
+                    explicitTarget = null
+                    rawPicker?.setSelection(0)
+                    refreshDevices()
+                }
             }
         }
     }
@@ -321,6 +347,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(20))
         }
+        mainScroll = root
         root.addView(content)
         root.setOnApplyWindowInsetsListener { view, insets ->
             val bottomInset = maxOf(insets.systemWindowInsetBottom, dp(48))
@@ -364,6 +391,11 @@ class MainActivity : Activity() {
                 actionButton("CANCEL", ButtonTone.Secondary) { cancelCurrentOperation() },
             ))
         })
+
+        content.addView(buttonRow(
+            actionButton("READ CHECK", ButtonTone.Primary) { confirmReadCheck() },
+            actionButton("RESULTS", ButtonTone.Secondary) { showUsbReports() },
+        ).apply { (layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0; bottomMargin = dp(12) } })
 
         // Shared status & progress banner
         content.addView(statusPanel())
@@ -455,15 +487,50 @@ class MainActivity : Activity() {
             addView(buttonRow(rawWriteModeButton, windowsFat32ModeButton))
             addView(buttonRow(windowsNtfsMbrModeButton, windowsNtfsGptModeButton))
 
-            addView(CheckBox(this@MainActivity).apply {
-                text = "Auto-verify after raw / .img.gz write"
-                textSize = 13f
-                setTextColor(ui.text)
-                buttonTintList = ColorStateList.valueOf(ui.primary)
-                isChecked = autoVerifyAfterWrite
-                setPadding(0, dp(8), 0, 0)
-                setOnCheckedChangeListener { _, checked -> autoVerifyAfterWrite = checked }
-            })
+            rawOptions = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                if (Build.VERSION.SDK_INT >= 28) {
+                    rawPicker = android.widget.Spinner(this@MainActivity).apply {
+                        adapter = android.widget.ArrayAdapter(this@MainActivity,
+                            android.R.layout.simple_spinner_dropdown_item,
+                            listOf("Adaptive", "Peak 256 KiB", "Peak 1 MiB",
+                            "1 MiB USB · 8 MiB reads", "256 KiB USB · 8 MiB reads",
+                            "1 MiB USB · 8 MiB writes", "256 KiB USB · 8 MiB writes",
+                            "Direct · 8 MiB writes · 24 MiB reads"))
+                        contentDescription = "RAW USB transfer mode"
+                        minimumHeight = dp(48)
+                    }
+                    addView(rawPicker)
+                }
+                val note = infoText("Every batch is read back. Peak modes are experimental. Use a spare drive.")
+                addView(note)
+                val verify = CheckBox(this@MainActivity).apply {
+                    text = "Verify again against the source after writing"
+                    textSize = 13f
+                    setTextColor(ui.text)
+                    buttonTintList = ColorStateList.valueOf(ui.primary)
+                    isChecked = autoVerifyAfterWrite
+                    setOnCheckedChangeListener { _, checked -> autoVerifyAfterWrite = checked }
+                }
+                addView(verify)
+                rawPicker?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        verify.visibility = if (position in 3..7) View.GONE else View.VISIBLE
+                        note.text = if (position == 7) {
+                            "Experimental. Both checks are on. Use a spare drive and uncompressed RAW of at least 24 MiB. " +
+                                "Up to 8 MiB await verification at once. Try READ CHECK → Compare → Direct first."
+                        } else if (position in 5..6) {
+                            "Experimental 8 MiB writes. Both checks are on. Use a spare drive and known-size RAW " +
+                                "of at least 8 MiB. Up to 8 MiB await verification at once. Try READ CHECK → Compare first."
+                        } else if (position in 3..4) {
+                            "Both checks are on. RAW images of 8 MiB or more use up to 8 MiB per final read. " +
+                                "Try READ CHECK → Compare first. Use a spare drive."
+                        } else "Every batch is read back. Peak modes are experimental. Use a spare drive."
+                    }
+                }
+            }
+            addView(rawOptions)
 
             windowsOptionsContainer = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -847,7 +914,7 @@ class MainActivity : Activity() {
             "No USB device selected."
         } else {
             val permission = if (usbManager.hasPermission(device.device)) "permission granted" else "permission needed"
-            "USB: ${device.label}\nVID:PID ${device.device.vendorId}:${device.device.productId}\n$permission"
+            "${device.description()}\n$permission"
         }
     }
 
@@ -902,6 +969,10 @@ class MainActivity : Activity() {
                 if (enabled && imageWriteMode == IsoWriteMode.WindowsNtfsGpt) ButtonTone.Primary else ButtonTone.Secondary,
             )
         }
+        if (::rawOptions.isInitialized) {
+            rawOptions.visibility = if (bootMode == BootMode.Image && imageWriteMode == IsoWriteMode.RawImage)
+                View.VISIBLE else View.GONE
+        }
         if (::windowsOptionsContainer.isInitialized) {
             val showWinOpts = bootMode == BootMode.Image && imageWriteMode != IsoWriteMode.RawImage
             windowsOptionsContainer.visibility = if (showWinOpts) View.VISIBLE else View.GONE
@@ -939,7 +1010,7 @@ class MainActivity : Activity() {
                     val notice = IsoExtractionPlanner.preWriteNotice(image.name)
                     buildString {
                         appendLine(image.name)
-                        append("${ByteFormatter.format(image.size)} - $kind")
+                        append("$kind · ${ByteFormatter.imageSize(image.size)}")
                         if (notice != null) {
                             appendLine()
                             append(notice)
@@ -993,36 +1064,48 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun UsbMassStorageDevice.description() =
+        "$label · ${vidPidLabel()}\nDevice ${device.deviceId} · interface ${usbInterface.id}.${usbInterface.alternateSetting} · LUN 0"
+
     private fun refreshDevices() {
-        val previouslySelectedName = selectedDevice?.device?.deviceName
+        val previous = selectedDevice?.target
         devices = UsbMassStorageDevice.discover(usbManager)
-        selectedDevice = devices.firstOrNull { it.device.deviceName == previouslySelectedName } ?: devices.firstOrNull()
-        if (devices.isEmpty()) {
-            setStatus("No USB mass-storage device found.")
-        } else if (devices.size == 1) {
-            setStatus("Found 1 USB mass-storage device.")
-        } else {
-            setStatus("Found ${devices.size} USB mass-storage devices. Choose the target before writing.")
+        val choice = selectTarget(devices.map { it.target }, explicitTarget)
+        selectedDevice = devices.singleOrNull { it.target == choice }
+        if (choice == null) explicitTarget = null
+        if (previous != choice) rawPicker?.setSelection(0)
+        if (currentOperation == null) {
+            setStatus(when {
+                devices.isEmpty() -> "No USB mass-storage device found."
+                selectedDevice == null -> "Choose a USB target before testing."
+                else -> "Selected ${selectedDevice!!.label}."
+            })
         }
         renderSelection()
     }
 
-    private fun chooseUsbDevice() {
-        if (devices.isEmpty()) {
-            refreshDevices()
-            if (devices.isEmpty()) return
+    private fun requireSameTarget(device: UsbMassStorageDevice, generation: Int) {
+        require(usbGeneration == generation && selectedDevice?.target == device.target &&
+            UsbMassStorageDevice.discover(usbManager).count { it.target == device.target } == 1) {
+            "USB connection changed. Scan and confirm the drive again."
         }
+        if (!usbManager.hasPermission(device.device)) throw SecurityException("USB permission expired")
+    }
 
-        val labels = devices.map { device ->
-            "${device.label}\nVID:PID ${device.device.vendorId}:${device.device.productId}"
-        }.toTypedArray()
-
+    private fun chooseUsbDevice() {
+        refreshDevices()
+        val options = devices
+        val generation = usbGeneration
+        if (options.isEmpty()) return
         AlertDialog.Builder(this)
             .setTitle("Choose USB device")
-            .setItems(labels) { _, which ->
-                selectedDevice = devices[which]
-                setStatus("Selected ${devices[which].label}.")
-                renderSelection()
+            .setItems(options.map { it.description() }.toTypedArray()) { _, which ->
+                if (generation != usbGeneration) {
+                    setStatus("USB connection changed. Choose again.")
+                } else {
+                    explicitTarget = options[which].target
+                    refreshDevices()
+                }
             }
             .show()
     }
@@ -1075,19 +1158,47 @@ class MainActivity : Activity() {
             setStatus("${mode.displayName} requires a Windows installer ISO.")
             return
         }
+        val generation = usbGeneration
+        val peak = if (mode == IsoWriteMode.RawImage) peakBytes else 0
+        val extended = mode == IsoWriteMode.RawImage && extendedReadback
+        val largeWrites = extended && largeWriteBatch
+        ByteFormatter.imageSizeIssue(image.size, direct = peak == 4194304, largeWrites = largeWrites)?.let { reason ->
+            setStatus(reason)
+            // START can be below the status panel on small displays.
+            statusText.post {
+                if (!isDestroyed && statusText.isShown && statusText.text.toString() == reason) {
+                    val bounds = android.graphics.Rect()
+                    statusText.getDrawingRect(bounds)
+                    mainScroll.offsetDescendantRectToMyCoords(statusText, bounds)
+                    mainScroll.scrollTo(0, (bounds.top - mainScroll.paddingTop - dp(36)).coerceAtLeast(0))
+                }
+            }
+            return
+        }
+        val extraVerify = extended || autoVerifyAfterWrite
         val message = buildString {
-            appendLine("This will overwrite ${device.label} with ${image.name}.")
+            appendLine("This will overwrite ${device.description()}\nwith ${image.name}.")
+            if (mode == IsoWriteMode.RawImage) appendLine("Mode · ${modeName(peak, extended, largeWrites)}")
             appendLine()
             appendLine("Write method: ${mode.displayName}.")
             appendLine()
             append(
                 when (mode) {
-                    IsoWriteMode.RawImage -> "The source bytes will be copied directly to the USB."
+                    IsoWriteMode.RawImage -> if (largeWrites)
+                        "A known-size, uncompressed RAW image will overwrite the drive starting at sector 0."
+                    else "The image will overwrite the drive starting at sector 0. Gzip input is decompressed first."
                     IsoWriteMode.WindowsFat32 -> "Windows files will be extracted to a FAT32 UEFI installer. Large install.wim files are split."
                     IsoWriteMode.WindowsNtfsMbr -> "Windows files remain unsplit on an NTFS data volume with an MBR UEFI:NTFS helper."
                     IsoWriteMode.WindowsNtfsGpt -> "Windows files remain unsplit on an NTFS data volume with a GPT UEFI:NTFS helper."
                 },
             )
+            if (mode == IsoWriteMode.RawImage && image.size > (1L shl 41)) {
+                appendLine()
+                appendLine()
+                append("Beyond 2³² sectors, Rufid checks for writes redirected to earlier sectors. " +
+                    "It may stop with a partial image if the addresses are indistinguishable. " +
+                    "Redirected writes can damage data before detection.")
+            }
             if (mode == IsoWriteMode.WindowsNtfsMbr || mode == IsoWriteMode.WindowsNtfsGpt) {
                 appendLine()
                 appendLine()
@@ -1097,10 +1208,29 @@ class MainActivity : Activity() {
 
         AlertDialog.Builder(this)
             .setTitle("Erase and write USB?")
-            .setMessage(message)
+            .setMessage(if (peak == 4194304)
+                message + "\n\nExperimental. Use a spare drive only. USB requests reach 4 MiB out and 2 MiB in. " +
+                    "Each 8 MiB write is synced and checked. Up to 8 MiB may be uncertain if the drive fails. " +
+                    "A second full pass reads up to 24 MiB per command. A read test cannot prove write support. " +
+                    "Direct may read up to 16 MiB more from a local file and check one extra USB sector. " +
+                    "This cannot guarantee true capacity."
+                else if (largeWrites)
+                message + "\n\nExperimental 8 MiB writes. Use a spare drive only. Each batch is synced and compared, " +
+                    "then the entire image is checked again. Up to 8 MiB await verification at once. " +
+                    "A failure may corrupt the drive. A read test cannot prove write support."
+                else if (extended)
+                message + "\n\nExperimental. Use a spare drive. Every 2 MiB write is synced and compared. " +
+                    "A second full pass uses up to 8 MiB per READ on large RAW images. " +
+                    "An incompatible drive may disconnect or be left partially written."
+                else if (mode == IsoWriteMode.RawImage && peak != 0)
+                message + "\n\nExperimental ${peak / 1024} KiB USB requests and 2 MiB SCSI commands. Use only a spare drive. Failure may leave a partial image."
+                else message)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Write") { _, _ ->
-                safeAction("Write selected image to USB") { writeImage(image, device, mode) }
+                safeAction("Write selected image to USB") {
+                    requireSameTarget(device, generation)
+                    writeImage(image, device, mode, peak, extraVerify, extended, largeWrites)
+                }
             }
             .show()
     }
@@ -1109,14 +1239,20 @@ class MainActivity : Activity() {
         image: AndroidUriImageSource,
         device: UsbMassStorageDevice,
         mode: IsoWriteMode,
+        peak: Int,
+        extraVerify: Boolean,
+        extended: Boolean,
+        largeWrites: Boolean,
     ) {
         runIo("Writing ${mode.displayName}") { token ->
-            UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
+            UsbDeviceOpener.open(device, peak, extended, largeWrites).useBlockDevice { blockDevice ->
                 val plan = WritePlan(image.name, image.size, device.label, blockDevice.sizeBytes)
                 when (mode) {
                     IsoWriteMode.RawImage -> {
-                        plan.validate()
-                        writeRawImage(image, blockDevice, token)
+                        // Compressed byte length can exceed the size on disk. Check
+                        // the decoded length in the writer, before each batch.
+                        plan.validateForExtraction()
+                        writeRawImage(image, device, blockDevice, extraVerify, token)
                     }
                     IsoWriteMode.WindowsFat32,
                     IsoWriteMode.WindowsNtfsMbr,
@@ -1220,34 +1356,238 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun modeName(peak: Int, extended: Boolean, largeWrites: Boolean = false) = if (peak == 4194304) {
+        if (largeWrites) "Direct · 8 MiB writes · 24 MiB reads" else "Direct · 24 MiB reads"
+    } else if (largeWrites) {
+        (if (peak == 1048576) "1 MiB" else "256 KiB") + " USB · 8 MiB writes"
+    } else when (peak) {
+        0 -> "Adaptive"
+        1048576 -> if (extended) "1 MiB USB · 8 MiB reads" else "Peak 1 MiB"
+        else -> if (extended) "256 KiB USB · 8 MiB reads" else "Peak ${peak / 1024} KiB"
+    }
+
     private fun writeRawImage(
         image: AndroidUriImageSource,
-        blockDevice: SeekableBlockDevice,
+        device: UsbMassStorageDevice,
+        usb: UsbScsiBlockDevice,
+        extraVerify: Boolean,
         token: CancellationToken,
     ) {
-        val writer = RawImageWriter(blockDevice)
-        val verifyResult = writer.writeAndVerify(
-            openStream = { image.open(contentResolver) },
-            rawLength = image.size,
-            autoVerify = autoVerifyAfterWrite,
-            cancellationToken = token,
-        ) { progress ->
-            val verb = if (progress.phase == Progress.Phase.Verifying) "Verifying" else "Writing"
-            postProgress(
-                "$verb ${image.name}: ${progress.percent}% (${ByteFormatter.format(progress.bytesDone)})",
-                progress.percent,
-            )
-        }
-        if (verifyResult != null) {
-            if (!verifyResult.matched) {
-                throw java.io.IOException(
-                    "Post-write verification failed at byte offset ${verifyResult.mismatchOffset}.",
-                )
+        val writer = RawImageWriter(
+            usb.rawTarget(image.size), usb.verifiedWriteLimit,
+            localFile = if (usb.peak == 4194304) image::permitsLocalScan else null,
+        )
+        val label = modeName(usb.peak, usb.extendedReadback, usb.verifiedWriteLimit == 8388608)
+        val rate = VerifiedRate(System.nanoTime())
+        var outcome = "Interrupted"
+        var total = ""
+        var stage = "Writing"
+        try {
+            val result = writer.writeAndVerify(
+                openStream = { image.open(contentResolver) },
+                rawLength = image.size,
+                autoVerify = extraVerify,
+                cancellationToken = token,
+            ) { progress ->
+                if (progress.phase == Progress.Phase.Writing || progress.phase == Progress.Phase.Finished) {
+                    rate.update(progress.bytesDone, System.nanoTime())
+                }
+                val secondPass = progress.phase == Progress.Phase.Verifying
+                if (secondPass) stage = "Second verification"
+                val done = if (progress.bytesTotal > 0) "${progress.percent}%" else ByteFormatter.format(progress.bytesDone)
+                val percent = when {
+                    !extraVerify -> progress.percent
+                    secondPass -> 50 + progress.percent / 2
+                    progress.phase == Progress.Phase.Finished -> 50
+                    else -> progress.percent / 2
+                }
+                postProgress("$label · $stage $done\n${rate.summary()} incl. readback", percent)
+                if (extraVerify && progress.phase == Progress.Phase.Finished) stage = "Second verification"
             }
-            postStatus("Write and read-back verification succeeded for ${image.name} (${ByteFormatter.format(verifyResult.checkedBytes)}).")
-        } else {
-            postStatus(IsoExtractionPlanner.rawWriteFinishedMessage(image.name))
+            if (result != null && !result.matched) {
+                val offset = checkNotNull(result.mismatchOffset)
+                throw io.github.gplaider.libusboid.ReadbackMismatchException(offset, offset / usb.blockSize)
+            }
+            outcome = if (extraVerify) "Passed · readback and second verification" else "Passed · batch readback"
+            if (extraVerify) total = "\n${rate.overall(System.nanoTime())}"
+            postStatus("$label · $outcome\n${rate.summary()} incl. readback$total${usb.sourceObservation()}")
+        } catch (error: Throwable) {
+            outcome = "$stage · ${UsbReports.failure(error)}"
+            throw error
+        } finally {
+            UsbReports.save(this, device,
+                "RAW · $label · $outcome\n${rate.summary()} incl. readback$total\n" +
+                    "Sector ${usb.blockSize} B · final OUT / IN limits ${usb.outLimit / 1024} / ${usb.inLimit / 1024} KiB${usb.sourceObservation()}")
         }
+    }
+
+    private fun confirmReadCheck() {
+        val device = selectedDevice ?: return setStatus("Select a USB device first.")
+        if (!usbManager.hasPermission(device.device)) return requestSelectedUsbPermission()
+        val generation = usbGeneration
+        val maximum = if (Build.VERSION.SDK_INT >= 28) 1048576 else 16384
+        AlertDialog.Builder(this)
+            .setTitle("Check USB reads?")
+            .setMessage("${device.description()}\n\n" +
+                "Read only checks up to 60 MiB against reference data. " +
+                (if (maximum >= 262144) "Compare reads 54 MiB for sync vs queue, 120 MiB for 8 vs 2 MiB, or 72 MiB for Direct. " else "") +
+                "No storage writes. Close other drive apps first. Large requests may disconnect an incompatible drive. " +
+                "Passing this check does not guarantee write compatibility.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Read only") { _, _ ->
+                safeAction("Read check") {
+                    requireSameTarget(device, generation)
+                    runReadCheck(device, maximum)
+                }
+            }
+            .apply {
+                if (maximum >= 262144) setNeutralButton("Compare") { _, _ ->
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Compare readback · no writes")
+                        .setItems(arrayOf("Sync vs queue · 256 KiB", "Sync vs queue · 1 MiB",
+                            "8 vs 2 MiB reads · 1 MiB USB", "8 vs 2 MiB reads · 256 KiB USB",
+                            "Direct · 2, 8 and 24 MiB reads")) { _, choice ->
+                            safeAction("Compare readback") {
+                                requireSameTarget(device, generation)
+                                if (choice == 4) runDirectReadCheck(device)
+                                else if (choice >= 2) runExtendedReadCheck(device, if (choice == 2) 1048576 else 262144)
+                                else runReadbackComparison(device, if (choice == 0) 262144 else 1048576)
+                            }
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+            }.show()
+    }
+
+    private fun runDirectReadCheck(device: UsbMassStorageDevice) {
+        runIo("Checking Direct reads") { token ->
+            val label = "READ ONLY · Direct"
+            try {
+                val cap = UsbEngine.openPagedReadOnly(device).use { disk ->
+                    disk.checkPagedReads { done ->
+                        token.throwIfCancelled()
+                        val stage = when {
+                            done < 24 -> "2 MiB reference reads"
+                            done < 48 -> "8 MiB reads"
+                            else -> "24 MiB read"
+                        }
+                        postProgress("$stage · $done / 72 MiB", done * 100 / 72)
+                    }
+                    disk.streamInBytes / 1024
+                }
+                token.throwIfCancelled()
+                val report = "$label · bytes matched\n2, 8 and 24 MiB reads agreed on the first 24 MiB. " +
+                    "Final IN limit $cap KiB. Writes remain untested."
+                UsbReports.save(this, device, report)
+                postStatus(report)
+            } catch (error: Throwable) {
+                UsbReports.save(this, device, label + " · " + UsbReports.failure(error))
+                throw error
+            }
+        }
+    }
+
+    private fun runExtendedReadCheck(device: UsbMassStorageDevice, cap: Int) {
+        runIo("Checking 8 MiB reads") { token ->
+            val label = if (cap == 1048576) "READ ONLY · 1 MiB USB" else "READ ONLY · 256 KiB USB"
+            try {
+                val timing = UsbEngine.openExtendedReadback(device, adaptive = false, bytes = cap).use { disk ->
+                    disk.compareReadSizes { path, completed, total ->
+                        token.throwIfCancelled()
+                        val stage = when (path) {
+                            ReadSizePath.REFERENCE -> "Reference"
+                            ReadSizePath.FOUR_SHORT -> "Four 2 MiB reads"
+                            ReadSizePath.ONE_LONG -> "One 8 MiB read"
+                        }
+                        postProgress("$stage · " + (completed + 1) + "/$total", completed * 100 / total)
+                    }
+                }
+                token.throwIfCancelled()
+                val lines = String.format(java.util.Locale.US,
+                    "4 × 2 MiB · %.2f MiB/s\n1 × 8 MiB · %.2f MiB/s\n" +
+                        "8 MiB %.2f× paired median · faster in %d/%d pairs",
+                    timing.fourShort.mebibytesPerSecond, timing.oneLong.mebibytesPerSecond,
+                    timing.pairedSpeedup, timing.longWins, timing.oneLong.rounds)
+                val report = "$label · bytes matched\n$lines\nWrites remain untested."
+                UsbReports.save(this, device, report)
+                postStatus(report)
+            } catch (error: Throwable) {
+                UsbReports.save(this, device, label + " · " + UsbReports.failure(error))
+                throw error
+            }
+        }
+    }
+
+    private fun runReadbackComparison(device: UsbMassStorageDevice, bytes: Int) {
+        runIo("Compare readback") { token ->
+            var stage = "Opening"
+            val label = "READ ONLY · ${bytes / 1024} KiB"
+            try {
+                val timing = UsbEngine.openGroupedStream(device, bytes).use { disk ->
+                    disk.compareReadbackPaths { path, completed, total ->
+                        token.throwIfCancelled()
+                        stage = when (path) {
+                            ReadbackPath.REFERENCE -> "Reference"
+                            ReadbackPath.SYNCHRONOUS -> "Sync"
+                            ReadbackPath.QUEUED -> "Queue"
+                        }
+                        postProgress("Comparing reads · $stage · ${completed + 1}/$total", completed * 100 / total)
+                    }
+                }
+                token.throwIfCancelled()
+                val lines = String.format(java.util.Locale.US,
+                    "Sync %.2f · Queue %.2f MiB/s\nQueue %.2f× median · faster in %d/%d pairs",
+                    timing.synchronous.mebibytesPerSecond, timing.queued.mebibytesPerSecond,
+                    timing.pairedSpeedup, timing.queuedWins, timing.queued.rounds)
+                val report = "$label · bytes matched\n$lines"
+                UsbReports.save(this, device, report)
+                postStatus("$report\nWrites remain untested.")
+            } catch (error: Throwable) {
+                UsbReports.save(this, device, "$label · $stage · ${UsbReports.failure(error)}")
+                throw error
+            }
+        }
+    }
+
+    private fun runReadCheck(device: UsbMassStorageDevice, maximum: Int) {
+        runIo("Read check") { token ->
+            var stage = "Opening"
+            try {
+                val measurements = UsbEngine
+                    .compareReadRequests(device, maximum) { bytes, completed, total ->
+                        token.throwIfCancelled()
+                        stage = if (bytes == 0) "Reference" else "${bytes / 1024} KiB"
+                        postProgress("Checking reads · $stage · ${completed + 1}/$total", completed * 100 / total)
+                    }
+                token.throwIfCancelled()
+                val lines = measurements.joinToString("\n") {
+                    java.lang.String.format(java.util.Locale.US, "%d KiB · %.2f MiB/s", it.requestBytes / 1024, it.mebibytesPerSecond)
+                }
+                val report = "READ ONLY · bytes matched · median of ${measurements.first().rounds} reads\n$lines"
+                UsbReports.save(this, device, report)
+                postStatus("$report\nWrites remain untested.")
+            } catch (error: Throwable) {
+                UsbReports.save(this, device, "READ ONLY · $stage · ${UsbReports.failure(error)}")
+                throw error
+            }
+        }
+    }
+
+    private fun showUsbReports() {
+        val text = UsbReports.history(this)
+        if (text.isEmpty()) return showMessage("Results", "No tests yet. Start with READ CHECK.")
+        AlertDialog.Builder(this)
+            .setTitle("Recent results · stored locally")
+            .setMessage(text)
+            .setPositiveButton("Close", null)
+            .setNeutralButton("Copy") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Rufid", text))
+                setStatus("Copied results.")
+            }
+            .setNegativeButton("Clear") { _, _ -> UsbReports.clear(this) }
+            .show()
     }
 
     private fun verifySelectedImage() {
@@ -1273,24 +1613,32 @@ class MainActivity : Activity() {
             VerificationKind.RawBytes -> "Verifying raw bytes"
             VerificationKind.WindowsStructure -> "Verifying Windows structure"
         }
+        val peak = if (mode.verificationKind == VerificationKind.RawBytes) peakBytes else 0
+        val extended = mode.verificationKind == VerificationKind.RawBytes && extendedReadback
         runIo(title) { token ->
-            UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
+            UsbDeviceOpener.open(device, peak, extended).useBlockDevice { blockDevice ->
                 when (mode.verificationKind) {
                     VerificationKind.RawBytes -> {
-                        WritePlan(image.name, image.size, device.label, blockDevice.sizeBytes).validate()
-                        image.open(contentResolver).use { input ->
-                            val result = BlockDeviceVerifier(blockDevice).verify(input, image.size, token) { progress ->
-                                postProgress(
-                                    "Verifying raw bytes for ${image.name}: ${progress.percent}% (${ByteFormatter.format(progress.bytesDone)})",
-                                    progress.percent,
-                                )
-                            }
-                            if (result.matched) {
-                                postStatus("Raw byte verification matched ${ByteFormatter.format(result.checkedBytes)}.")
-                            } else {
-                                postStatus("Raw byte verification mismatch at ${ByteFormatter.format(result.mismatchOffset ?: 0L)}.")
+                        WritePlan(image.name, image.size, device.label, blockDevice.sizeBytes).validateForExtraction()
+                        val label = modeName(peak, extended)
+                        val rate = VerifiedRate(System.nanoTime())
+                        val result = image.open(contentResolver).use { input ->
+                            blockDevice.rawVerifier().verifyPossiblyCompressed(input, image.size, token) { progress ->
+                                val amount = ByteFormatter.format(progress.bytesDone)
+                                val done = if (progress.bytesTotal > 0) "${progress.percent}% ($amount)" else amount
+                                postProgress("Verifying · $label · $done", progress.percent)
                             }
                         }
+                        val outcome = if (result.matched) {
+                            rate.update(result.checkedBytes, System.nanoTime())
+                            "Matched · ${rate.summary()}"
+                        } else {
+                            val offset = checkNotNull(result.mismatchOffset)
+                            "Mismatch at byte $offset · LBA ${offset / blockDevice.blockSize}"
+                        }
+                        val report = "VERIFY · $label · $outcome"
+                        UsbReports.save(this, device, report)
+                        postStatus(report)
                     }
                     VerificationKind.WindowsStructure -> {
                         token.throwIfCancelled()

@@ -1,6 +1,6 @@
 # Third Party Notices
 
-Rufid currently contains no copied third-party application source code.
+Rufid builds [libusboid](https://github.com/GPLaider/libusboid/tree/ca05f28ea5cdc48ee6e232d873a6a3f15985f175) from [vendored source](vendor/libusboid/) at commit `ca05f28ea5cdc48ee6e232d873a6a3f15985f175`. Copyright (c) 2026 GPLaider. Both modules use [GPL-3.0-or-later](vendor/libusboid/LICENSE). Rufid adds `RufidBotRegressionTest.kt` to the core tests. The library production sources and module build scripts are unchanged.
 
 Current build dependencies:
 
