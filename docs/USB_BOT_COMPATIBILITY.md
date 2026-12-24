@@ -47,7 +47,9 @@ Rufid's [USB adapter](../app/src/main/java/io/github/rufid/usb/UsbDeviceOpener.k
 
 For local raw images, Rufid reads back each verified batch. The second pass checks the full image against a reopened source. It is enabled by default and required for extended modes. If write completion is uncertain, stop using the handle. Reopen the device and verify its contents before deciding how to proceed. Never replay an ambiguous WRITE automatically.
 
-The [transport contract](https://github.com/GPLaider/libusboid/blob/ca05f28ea5cdc48ee6e232d873a6a3f15985f175/docs/USB_BOT_COMPATIBILITY.md) describes cache synchronization, queued reads, and the distinction between ordinary and verified writes.
+Before the first verified write, Rufid calls `requireCacheSyncSupported()` once per handle. A drive that rejects SYNCHRONIZE CACHE raises `CacheSyncUnsupportedException` before any byte changes, instead of failing after the first batch was overwritten.
+
+The [transport contract](https://github.com/GPLaider/libusboid/blob/273832e717576467fa910adf313d706e7d604907/docs/USB_BOT_COMPATIBILITY.md) describes cache synchronization, queued reads, and the distinction between ordinary and verified writes.
 
 Ventoid's real-device investigation and upstream libaums report:
 https://github.com/magnusja/libaums/issues/438
