@@ -6,6 +6,7 @@ AuthorWebSite: https://github.com/GPLaider
 SourceCode: https://github.com/GPLaider/rufid
 IssueTracker: https://github.com/GPLaider/rufid/issues
 Changelog: https://github.com/GPLaider/rufid/releases
+Donate: https://github.com/sponsors/GPLaider
 
 AutoName: Rufid
 
@@ -13,15 +14,34 @@ RepoType: git
 Repo: https://github.com/GPLaider/rufid.git
 
 Builds:
-  - versionName: 0.2.1
-    versionCode: 5
-    commit: 4dec3abc317b27649e4ed4e5601e6b8530b48339
+  - versionName: 0.1.2
+    versionCode: 3
+    commit: 21b73c4b699140e145b83f98134cfdebd8f60cd7
     subdir: app
     sudo:
       - apt-get update
       - apt-get install -y --no-install-recommends autoconf automake clang cmake cpio
-        dosfstools file flex g++ libgcrypt20-dev libgpg-error-dev libtool libtool-bin lld llvm make
-        mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config
+        dosfstools file flex g++ libtool lld llvm make mingw-w64 mtools nasm ninja-build
+        p7zip-full patch perl pkg-config
+    gradle:
+      - yes
+    prebuild: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+    build:
+      - export PATH=$PATH:/usr/sbin
+      - bash ../scripts/fdroid/stage-source-payloads.sh
+    ndk: r29
+    gradleprops:
+      - rufid.includePayloads=true
+
+  - versionName: 0.2.1
+    versionCode: 5
+    commit: 37fdee29d5251ecbd13fefe8851aebb0a56eaf96
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y --no-install-recommends autoconf automake clang cmake cpio
+        dosfstools file flex g++ libgcrypt20-dev libgpg-error-dev libtool libtool-bin
+        lld llvm make mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config
     gradle:
       - yes
     prebuild: sdkmanager "platforms;android-35" "build-tools;35.0.0"
@@ -39,8 +59,27 @@ Builds:
     sudo:
       - apt-get update
       - apt-get install -y --no-install-recommends autoconf automake clang cmake cpio
-        dosfstools file flex g++ libgcrypt20-dev libgpg-error-dev libtool libtool-bin lld llvm make
-        mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config
+        dosfstools file flex g++ libgcrypt20-dev libgpg-error-dev libtool libtool-bin
+        lld llvm make mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config
+    gradle:
+      - yes
+    prebuild: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+    build:
+      - export PATH=$PATH:/usr/sbin
+      - bash ../scripts/fdroid/stage-source-payloads.sh
+    ndk: r29
+    gradleprops:
+      - rufid.includePayloads=true
+
+  - versionName: 1.0.0
+    versionCode: 7
+    commit: 03cba4b9420db093747cdc050979922d682619fb
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y --no-install-recommends autoconf automake clang cmake cpio
+        dosfstools file flex g++ libgcrypt20-dev libgpg-error-dev libtool libtool-bin
+        lld llvm make mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config
     gradle:
       - yes
     prebuild: sdkmanager "platforms;android-36" "build-tools;36.0.0"
@@ -56,15 +95,13 @@ MaintainerNotes: |-
   FreeDOS 1.4 LiteUSB archive only as a verified package/source input; the
   staged FAT16 image is assembled from source-built FreeDOS kernel, FreeCOM,
   SYS, and boot sector artifacts, with package-source audit records kept outside
-  the APK. UEFI:NTFS, wimlib, and NTFS-3G (mkntfs + Rufid stream tool) are built
-  from pinned upstream source paths. 7-Zip-JBinding is built from pinned upstream
-  source with RAR/unRAR native sources excluded from the Android CMake input.
-  NTFS-3G git has no generated configure; autogen/autoreconf needs AM_PATH_LIBGCRYPT
-  from libgcrypt20-dev (and libgpg-error-dev). Crypto remains disabled at configure
-  time (--disable-crypto); the m4 macro is still required to generate configure.
-  Native builds use ANDROID_NDK_HOME from the F-Droid ndk: field (currently r29).
+  the APK. UEFI:NTFS, wimlib, and NTFS-3G are built from pinned upstream source
+  paths. 7-Zip-JBinding is built from pinned upstream source with RAR/unRAR
+  native sources excluded from the Android CMake input. NTFS-3G configure
+  generation requires the libgcrypt m4 macro, but the Android build disables
+  NTFS-3G crypto support.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[\d.]+$
-CurrentVersion: 0.3.0
-CurrentVersionCode: 6
+CurrentVersion: 1.0.0
+CurrentVersionCode: 7
