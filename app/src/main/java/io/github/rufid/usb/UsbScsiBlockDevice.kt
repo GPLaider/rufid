@@ -18,6 +18,20 @@ class UsbScsiBlockDevice(private val disk: ScsiBlockDevice, val peak: Int = 0) :
     val inspectedSourceBytes get() = disk.inspectedSourceBytes
     val confirmedSourceLba get() = disk.confirmedSourceLba
 
+    /** Set once the cache-sync preflight succeeded on this handle. */
+    private var cacheSyncVerified = false
+
+    /**
+     * Verified writes synchronize after overwriting data, so a drive that
+     * rejects SYNCHRONIZE CACHE must fail before the first byte changes.
+     * libusboid throws CacheSyncUnsupportedException without writing.
+     */
+    private fun ensureCacheSync() {
+        if (cacheSyncVerified) return
+        disk.requireCacheSyncSupported()
+        cacheSyncVerified = true
+    }
+
     fun sourceObservation(): String {
         if (peak != 4194304) return ""
         val lba = confirmedSourceLba
@@ -63,6 +77,7 @@ class UsbScsiBlockDevice(private val disk: ScsiBlockDevice, val peak: Int = 0) :
                     }
                 } else null
             override fun writePage(page: ByteBuffer, length: Int) {
+                ensureCacheSync()
                 disk.writeVerifiedDirectBatch(position / blockSize, page, length)
                 position += length
                 disk.seek(position)
@@ -85,6 +100,7 @@ class UsbScsiBlockDevice(private val disk: ScsiBlockDevice, val peak: Int = 0) :
                 position = byteOffset
             }
             override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                ensureCacheSync()
                 disk.writeVerifiedBatch(position / blockSize, buffer, offset, length)
                 position += length
                 disk.seek(position)
