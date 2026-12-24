@@ -43,11 +43,28 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Unit test and lint
-        run: >
-          gradle --no-daemon
-          --project-prop=rufid.includePayloads=false
-          :libusboid-core:test :libusboid-android:testDebugUnitTest :libusboid-android:lintDebug
-          :app:testDebugUnitTest :app:lintDebug
+        run: |
+          cat > "${RUNNER_TEMP}/maven-mirror.init.gradle" <<'EOF'
+          beforeSettings { settings ->
+              settings.pluginManagement {
+                  repositories {
+                      google()
+                      maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
+                  }
+              }
+              settings.dependencyResolutionManagement {
+                  repositories {
+                      google()
+                      maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
+                  }
+              }
+          }
+          EOF
+          gradle --no-daemon \
+            --init-script "${RUNNER_TEMP}/maven-mirror.init.gradle" \
+            --project-prop=rufid.includePayloads=false \
+            :libusboid-core:test :libusboid-android:testDebugUnitTest :libusboid-android:lintDebug \
+            :app:testDebugUnitTest :app:lintDebug
 
   shellcheck:
     runs-on: ubuntu-24.04
