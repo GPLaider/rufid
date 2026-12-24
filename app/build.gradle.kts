@@ -46,6 +46,24 @@ val buildReadback = if (nativeReadback) {
     }
 } else emptyList()
 
+val robolectricSdkCoords = listOf(
+    "org.robolectric:android-all-instrumented:8.1.0-robolectric-4611349-i7",
+    "org.robolectric:android-all-instrumented:11-robolectric-6757853-i7",
+    "org.robolectric:android-all-instrumented:13-robolectric-9030017-i7",
+    "org.robolectric:android-all-instrumented:14-robolectric-10818077-i7",
+    "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+)
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+val prepareRobolectricSdks by tasks.registering(Sync::class) {
+    // Resolve each SDK version in its own detached configuration so Gradle does not conflict-resolve them down to the highest version.
+    from(robolectricSdkCoords.map { coord ->
+        configurations.detachedConfiguration(dependencies.create(coord)).apply {
+            isTransitive = false
+        }
+    })
+    into(robolectricSdkDir)
+}
+
 android {
     namespace = "io.github.rufid"
     compileSdk = 36
@@ -86,7 +104,14 @@ android {
         }
     }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.dependsOn(prepareRobolectricSdks)
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
+        }
+    }
 
     lint {
         checkTestSources = false
