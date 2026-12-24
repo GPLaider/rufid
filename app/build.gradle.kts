@@ -46,6 +46,17 @@ val buildReadback = if (nativeReadback) {
     }
 } else emptyList()
 
+val robolectricSdks by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+val prepareRobolectricSdks by tasks.registering(Sync::class) {
+    from(robolectricSdks)
+    into(robolectricSdkDir)
+}
+
 android {
     namespace = "io.github.rufid"
     compileSdk = 36
@@ -86,7 +97,14 @@ android {
         }
     }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.dependsOn(prepareRobolectricSdks)
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
+        }
+    }
 
     lint {
         checkTestSources = false
@@ -114,6 +132,12 @@ dependencies {
     implementation(project(":libusboid-android"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    // Resolve Robolectric Android SDK jars through Gradle so unit tests do not fetch from Maven Central via HttpURLConnection.
+    robolectricSdks("org.robolectric:android-all-instrumented:8.1.0-robolectric-4611349-i7")
+    robolectricSdks("org.robolectric:android-all-instrumented:11-robolectric-6757853-i7")
+    robolectricSdks("org.robolectric:android-all-instrumented:13-robolectric-9030017-i7")
+    robolectricSdks("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdks("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     val sevenZipAar = rootProject.layout.projectDirectory.file("payloads/out/aar/sevenzipjbinding.aar").asFile
