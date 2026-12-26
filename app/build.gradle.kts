@@ -51,8 +51,26 @@ val robolectricSdkCoords = listOf(
     "org.robolectric:android-all-instrumented:11-robolectric-6757853-i7",
     "org.robolectric:android-all-instrumented:13-robolectric-9030017-i7",
     "org.robolectric:android-all-instrumented:14-robolectric-10818077-i7",
-    "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+    "org.robolectric:android-all-instrumented:16-robolectric-13921718-2-i7",
 )
+val expectedRobolectricReleases = mapOf(
+    "8.1.0" to 27,
+    "11" to 30,
+    "13" to 33,
+    "14" to 34,
+    "16" to 36,
+)
+val actualRobolectricReleases = robolectricSdkCoords.map { coord ->
+    coord.substringAfterLast(':').substringBefore("-robolectric-")
+}
+val expectedRobolectricLabels = expectedRobolectricReleases.entries.joinToString { (release, api) ->
+    "API $api ($release)"
+}
+check(actualRobolectricReleases.size == expectedRobolectricReleases.size &&
+    actualRobolectricReleases.toSet() == expectedRobolectricReleases.keys) {
+    "Pinned Robolectric SDK fixtures must contain exactly one each of $expectedRobolectricLabels. " +
+        "A Robolectric update must be paired with its DefaultSdkProvider mapping. Found $actualRobolectricReleases."
+}
 val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
 val prepareRobolectricSdks by tasks.registering(Sync::class) {
     // Resolve each SDK version in its own detached configuration so Gradle does not conflict-resolve them down to the highest version.
@@ -72,8 +90,8 @@ android {
         applicationId = "io.github.rufid"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.0"
+        versionCode = 8
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "INCLUDE_PAYLOADS", includePayloads.get().toString())
         buildConfigField("boolean", "NATIVE_READBACK", nativeReadback.toString())
@@ -117,6 +135,12 @@ android {
         checkTestSources = false
     }
 
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     sourceSets {
         getByName("main") {
             if (nativeReadback) jniLibs.srcDir(readbackLibs)
@@ -138,7 +162,7 @@ kotlin {
 dependencies {
     implementation(project(":libusboid-android"))
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     val sevenZipAar = rootProject.layout.projectDirectory.file("payloads/out/aar/sevenzipjbinding.aar").asFile
@@ -196,6 +220,36 @@ tasks.register("verifyPayloadStage") {
         }
         check(payloadOut.resolve("assets/payloads/uefi/uefi-ntfs.img").isFile) {
             "Payload packaging is enabled, but the UEFI:NTFS helper image is missing."
+        }
+        val requiredLicenseFiles = listOf(
+            "THIRD_PARTY_NOTICES.txt",
+            "uefi-ntfs-LICENSE.txt",
+            "gnu-efi-LICENSE.txt",
+            "gnu-efi-LICENSE-BSD-3-Clause.txt",
+            "gnu-efi-LICENSE-GPL-2.0-or-later.txt",
+            "gnu-efi-LICENSE-GPL-3.0-or-later.txt",
+            "gnu-efi-LICENSE-LGPL-3.0-or-later.txt",
+            "gnu-efi-LICENSE-edk2.txt",
+            "gnu-efi-LICENSE-efilib.txt",
+            "ntfs-3g-COPYING.txt",
+            "ntfs-3g-COPYING.LIB.txt",
+            "wimlib-COPYING.txt",
+            "wimlib-COPYING.GPLv3.txt",
+            "wimlib-COPYING.LGPL.txt",
+            "7-Zip-JBinding-4Android-LICENSE.txt",
+            "7-Zip-JBinding-4Android-7zip-License.txt",
+            "7-Zip-JBinding-4Android-p7zip-COPYING.txt",
+            "p7zip-DOC-License.txt",
+            "p7zip-DOC-copying.txt",
+            "p7zip-Lzham-LICENSE.txt",
+            "FreeDOS-kernel-COPYING.txt",
+            "FreeDOS-FreeCOM-license.txt",
+        )
+        val missingLicenseFiles = requiredLicenseFiles.filterNot { name ->
+            payloadOut.resolve("assets/licenses/$name").isFile
+        }
+        check(missingLicenseFiles.isEmpty()) {
+            "Payload packaging is enabled, but license files are missing: ${missingLicenseFiles.joinToString()}."
         }
     }
 }

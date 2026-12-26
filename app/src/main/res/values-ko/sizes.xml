@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sizes_unknown_size">크기를 알 수 없음</string>
+    <string name="sizes_exact_image_size">%1$s\n정확한 크기: %2$d B</string>
+    <string name="sizes_direct_image_requirement">Direct 모드에서는 크기가 확인된 비압축 RAW 이미지가 최소 %1$d MiB 필요합니다.</string>
+    <string name="sizes_large_write_image_requirement">8 MiB 쓰기에는 크기가 확인된 RAW 이미지가 최소 %1$d MiB 필요합니다.</string>
+    <string name="sizes_provider_size_unknown">파일 크기를 확인할 수 없습니다.</string>
+    <string name="sizes_image_missing">%1$d B 부족</string>
+    <string name="sizes_rate_summary">%1$s MiB/s · %2$s초 · 확인: %3$d B</string>
+    <string name="sizes_rate_none_confirmed">확인: 0 B</string>
+    <string name="sizes_rate_overall">전체 %1$s초 · 쓰기와 검증 모두 포함 %2$s MiB/s</string>
+</resources>

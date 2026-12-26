@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sizes_unknown_size">Size unknown</string>
+    <string name="sizes_exact_image_size">%1$s\nExact: %2$d B</string>
+    <string name="sizes_direct_image_requirement">Direct mode requires a known-size, uncompressed RAW image of at least %1$d MiB.</string>
+    <string name="sizes_large_write_image_requirement">8 MiB writes require a known-size RAW image of at least %1$d MiB.</string>
+    <string name="sizes_provider_size_unknown">The file provider did not report a size.</string>
+    <string name="sizes_image_missing">Missing: %1$d B</string>
+    <string name="sizes_rate_summary">%1$s MiB/s · %2$s s · Confirmed: %3$d B</string>
+    <string name="sizes_rate_none_confirmed">Confirmed: 0 B</string>
+    <string name="sizes_rate_overall">Total %1$s s · %2$s MiB/s including both passes</string>
+</resources>

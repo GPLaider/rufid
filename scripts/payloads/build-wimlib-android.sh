@@ -151,6 +151,11 @@ for entry in "${abis[@]}"; do
   mkdir -p "$build_dir" "$out_dir"
   (
     cd "$build_dir"
+    if [[ -n "${LDFLAGS:-}" ]]; then
+      export LDFLAGS="-Wl,-z,max-page-size=16384 $LDFLAGS"
+    else
+      export LDFLAGS="-Wl,-z,max-page-size=16384"
+    fi
     CC="$cc" \
     AR="$ar" \
     RANLIB="$ranlib" \
@@ -183,6 +188,7 @@ for entry in "${abis[@]}"; do
     "$wrapper_src" \
     -ldl \
     -Wl,-soname,librufidwim.so \
+    -Wl,-z,max-page-size=16384 \
     -o "$out_dir/librufidwim.so"
   "$strip" "$out_dir/librufidwim.so" || true
   write_sha256_sidecar "$out_dir/librufidwim.so"

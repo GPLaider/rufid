@@ -14,3 +14,17 @@ updates:
       interval: weekly
     allow:
       - dependency-type: direct
+    ignore:
+      # The five per-Android test fixtures must track Robolectric's SDK mapping.
+      - dependency-name: "org.robolectric:android-all-instrumented"
+        update-types:
+          - "version-update:semver-major"
+    groups:
+      android-gradle-plugin:
+        patterns:
+          - "com.android.application"
+          - "com.android.library"
+      kotlin-plugins:
+        patterns:
+          - "org.jetbrains.kotlin.android"
+          - "org.jetbrains.kotlin.jvm"

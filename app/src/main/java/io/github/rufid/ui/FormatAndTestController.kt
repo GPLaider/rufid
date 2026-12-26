@@ -9,8 +9,11 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.rufid.R
+import io.github.rufid.check.CheckSeverity
 import io.github.rufid.check.FakeCapacityReport
 import io.github.rufid.check.FakeCapacityTester
+import io.github.rufid.check.FakeCapacityVerdict
 import io.github.rufid.check.FileSystemHealthChecker
 import io.github.rufid.core.ByteFormatter
 import io.github.rufid.core.ReinitializeConfirmation
@@ -57,26 +60,45 @@ class FormatAndTestController(
     private lateinit var labelInput: EditText
     private lateinit var summaryText: TextView
 
+    private fun string(resId: Int, vararg args: Any): String = host.context.getString(resId, *args)
+
+    private fun tableLabel(table: PartitionTableType): String = when (table) {
+        PartitionTableType.Mbr -> string(R.string.ctr_table_mbr)
+        PartitionTableType.Gpt -> string(R.string.ctr_table_gpt)
+    }
+
+    private fun verdictLabel(verdict: FakeCapacityVerdict): String = when (verdict) {
+        FakeCapacityVerdict.Genuine -> string(R.string.ctr_verdict_genuine)
+        FakeCapacityVerdict.CounterfeitWraparound -> string(R.string.ctr_verdict_counterfeit)
+        FakeCapacityVerdict.CorruptedOrUnwritable -> string(R.string.ctr_verdict_corrupted)
+    }
+
+    private fun severityLabel(severity: CheckSeverity): String = when (severity) {
+        CheckSeverity.Ok -> string(R.string.ctr_severity_ok)
+        CheckSeverity.Warning -> string(R.string.ctr_severity_warning)
+        CheckSeverity.Error -> string(R.string.ctr_severity_error)
+    }
+
     fun buildView(): View {
         val container = LinearLayout(host.context).apply {
             orientation = LinearLayout.VERTICAL
         }
 
-        container.addView(kit.panel("Format & partition") {
-            addView(kit.hintLabel("Select partition table and filesystem, then confirm with R before erasing."))
-            tableMbrBtn = kit.actionButton("MBR", RufidButtonTone.Primary) { selectTable(PartitionTableType.Mbr) }
-            tableGptBtn = kit.actionButton("GPT", RufidButtonTone.Secondary) { selectTable(PartitionTableType.Gpt) }
+        container.addView(kit.panel(string(R.string.ctr_format_panel_title)) {
+            addView(kit.hintLabel(string(R.string.ctr_format_panel_hint)))
+            tableMbrBtn = kit.actionButton(string(R.string.ctr_table_mbr), RufidButtonTone.Primary) { selectTable(PartitionTableType.Mbr) }
+            tableGptBtn = kit.actionButton(string(R.string.ctr_table_gpt), RufidButtonTone.Secondary) { selectTable(PartitionTableType.Gpt) }
             addView(kit.buttonRow(tableMbrBtn, tableGptBtn))
 
-            fsFat32Btn = kit.actionButton("FAT32", RufidButtonTone.Primary) { selectFs(FileSystemType.Fat32) }
-            fsExFatBtn = kit.actionButton("exFAT", RufidButtonTone.Secondary) { selectFs(FileSystemType.ExFat) }
-            fsFat16Btn = kit.actionButton("FAT16", RufidButtonTone.Secondary) { selectFs(FileSystemType.Fat16) }
-            fsNtfsBtn = kit.actionButton("NTFS", RufidButtonTone.Secondary) { selectFs(FileSystemType.Ntfs) }
+            fsFat32Btn = kit.actionButton(string(R.string.ctr_fs_fat32), RufidButtonTone.Primary) { selectFs(FileSystemType.Fat32) }
+            fsExFatBtn = kit.actionButton(string(R.string.ctr_fs_exfat), RufidButtonTone.Secondary) { selectFs(FileSystemType.ExFat) }
+            fsFat16Btn = kit.actionButton(string(R.string.ctr_fs_fat16), RufidButtonTone.Secondary) { selectFs(FileSystemType.Fat16) }
+            fsNtfsBtn = kit.actionButton(string(R.string.ctr_fs_ntfs), RufidButtonTone.Secondary) { selectFs(FileSystemType.Ntfs) }
             addView(kit.buttonRow(fsFat32Btn, fsExFatBtn))
             addView(kit.buttonRow(fsFat16Btn, fsNtfsBtn))
 
             labelInput = EditText(host.context).apply {
-                hint = "Volume label (optional, auto from drive name)"
+                hint = string(R.string.ctr_volume_label_hint)
                 setSingleLine(true)
                 textSize = 14f
                 setTextColor(kit.ui.text)
@@ -91,22 +113,22 @@ class FormatAndTestController(
             addView(labelInput)
 
             addView(kit.buttonRow(
-                kit.actionButton("FORMAT DRIVE", RufidButtonTone.Danger) { confirmSingleFormat(usableLimitBytes = null) },
-                kit.actionButton("DUAL PARTITION", RufidButtonTone.Secondary) { promptDualPartition() },
+                kit.actionButton(string(R.string.ctr_action_format_drive), RufidButtonTone.Danger) { confirmSingleFormat(usableLimitBytes = null) },
+                kit.actionButton(string(R.string.ctr_action_dual_partition), RufidButtonTone.Secondary) { promptDualPartition() },
             ))
         })
 
-        container.addView(kit.panel("Drive verification & counterfeit check") {
-            addView(kit.hintLabel("Quick/Full capacity tests write deterministic tagged sectors (DESTRUCTIVE). Filesystem check is read-only."))
+        container.addView(kit.panel(string(R.string.ctr_verify_panel_title)) {
+            addView(kit.hintLabel(string(R.string.ctr_verify_panel_hint)))
             addView(kit.buttonRow(
-                kit.actionButton("FAKE TEST (QUICK)", RufidButtonTone.Danger) { confirmFakeCapacityTest(full = false) },
-                kit.actionButton("FAKE TEST (FULL)", RufidButtonTone.Danger) { confirmFakeCapacityTest(full = true) },
+                kit.actionButton(string(R.string.ctr_action_fake_quick), RufidButtonTone.Danger) { confirmFakeCapacityTest(full = false) },
+                kit.actionButton(string(R.string.ctr_action_fake_full), RufidButtonTone.Danger) { confirmFakeCapacityTest(full = true) },
             ))
             addView(kit.buttonRow(
-                kit.actionButton("CHECK FAT/exFAT", RufidButtonTone.Primary) { runFilesystemCheck() },
-                kit.actionButton("WRITE+READ BENCH", RufidButtonTone.Danger) { confirmWriteReadBenchmark() },
+                kit.actionButton(string(R.string.ctr_action_check_fat), RufidButtonTone.Primary) { runFilesystemCheck() },
+                kit.actionButton(string(R.string.ctr_action_benchmark), RufidButtonTone.Danger) { confirmWriteReadBenchmark() },
             ))
-            summaryText = kit.bodyText("No format or integrity check run yet.")
+            summaryText = kit.bodyText(string(R.string.ctr_verify_summary_initial))
             addView(summaryText)
         })
 
@@ -141,29 +163,37 @@ class FormatAndTestController(
         } else {
             RecoveryVolumeLabel.fromDeviceLabel(device.label)
         }
-        val capText = usableLimitBytes?.let { "capped to real usable ${ByteFormatter.format(it)}" } ?: "full drive"
+        val capText = usableLimitBytes?.let {
+            string(R.string.ctr_size_cap_usable, ByteFormatter.format(it))
+        } ?: string(R.string.ctr_size_cap_full_drive)
+        val tableName = tableLabel(selectedTable)
+        val fsName = selectedFs.displayName()
 
         val input = EditText(host.context).apply {
-            hint = "Type R to confirm"
+            hint = string(R.string.ctr_confirm_type_r)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             setSingleLine(true)
         }
         AlertDialog.Builder(host.context)
-            .setTitle("Format ${selectedFs.displayName()} (${selectedTable.name})")
+            .setTitle(string(R.string.ctr_format_confirm_title, fsName, tableName))
             .setMessage(
-                "Target: ${device.label}\n" +
-                    "Layout: ${selectedTable.name} / ${selectedFs.displayName()} ($capText)\n" +
-                    "Label: $label\n\n" +
-                    "ALL data on this drive will be erased. Type R to proceed.",
+                string(
+                    R.string.ctr_format_confirm_message,
+                    device.label,
+                    tableName,
+                    fsName,
+                    capText,
+                    label,
+                ),
             )
             .setView(input)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Format") { _, _ ->
+            .setNegativeButton(string(R.string.ctr_action_cancel), null)
+            .setPositiveButton(string(R.string.ctr_action_format)) { _, _ ->
                 if (!ReinitializeConfirmation.accepts(input.text?.toString().orEmpty())) {
-                    host.postStatus("Format cancelled: confirmation R did not match.")
+                    host.postStatus(string(R.string.ctr_status_format_cancelled_r))
                     return@setPositiveButton
                 }
-                host.runIo("Formatting ${selectedFs.displayName()}") { token ->
+                host.runIo(string(R.string.ctr_progress_formatting, fsName)) { token ->
                     UsbDeviceOpener.open(device).use { blockDevice ->
                         val plan = UsbRecoveryPlanner.create(
                             deviceSizeBytes = blockDevice.sizeBytes,
@@ -174,12 +204,21 @@ class FormatAndTestController(
                         )
                         val ntfsFormatter = buildNtfsFormatter()
                         UsbRecoveryFormatter(blockDevice, ntfsFormatter).reinitialize(plan, label, token) { p ->
-                            host.postProgress("Formatting ${selectedFs.displayName()}: ${p.percent}%", p.percent)
+                            host.postProgress(
+                                string(R.string.ctr_progress_formatting_percent, fsName, p.percent),
+                                p.percent,
+                            )
                         }
-                        val doneMsg = "Formatted ${device.label} as ${selectedTable.name} ${selectedFs.displayName()} ($label), verified."
+                        val doneMsg = string(
+                            R.string.ctr_message_format_complete,
+                            device.label,
+                            tableName,
+                            fsName,
+                            label,
+                        )
                         host.postUi {
                             summaryText.text = doneMsg
-                            host.showMessage("Format complete", doneMsg)
+                            host.showMessage(string(R.string.ctr_dialog_format_complete_title), doneMsg)
                         }
                     }
                 }
@@ -190,19 +229,19 @@ class FormatAndTestController(
     private fun promptDualPartition() {
         val device = host.requireAuthorizedUsbDevice() ?: return
         val input = EditText(host.context).apply {
-            hint = "First partition size in MiB (e.g. 256)"
+            hint = string(R.string.ctr_dual_size_hint)
             inputType = InputType.TYPE_CLASS_NUMBER
             setText("256")
             setSingleLine(true)
         }
         AlertDialog.Builder(host.context)
-            .setTitle("Dual Partition (${selectedTable.name}: FAT32 + exFAT)")
-            .setMessage("Creates Partition 1 (FAT32) of the specified size and Partition 2 (exFAT) filling the rest of ${device.label}. ALL data will be erased.")
+            .setTitle(string(R.string.ctr_dual_title, tableLabel(selectedTable)))
+            .setMessage(string(R.string.ctr_dual_message, device.label))
             .setView(input)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Create & Format") { _, _ ->
+            .setNegativeButton(string(R.string.ctr_action_cancel), null)
+            .setPositiveButton(string(R.string.ctr_action_create_format)) { _, _ ->
                 val p1MiB = input.text?.toString()?.trim()?.toLongOrNull() ?: 256L
-                host.runIo("Creating dual-partition layout") { token ->
+                host.runIo(string(R.string.ctr_progress_dual_create)) { token ->
                     UsbDeviceOpener.open(device).use { blockDevice ->
                         val p1Bytes = p1MiB.coerceAtLeast(64L) * 1024L * 1024L
                         val remaining = (blockDevice.sizeBytes - p1Bytes - 4L * 1024 * 1024).coerceAtLeast(32L * 1024 * 1024)
@@ -216,12 +255,20 @@ class FormatAndTestController(
                             ),
                         )
                         MultiPartitionFormatter(blockDevice, buildNtfsFormatter()).formatAll(plan, token) { p ->
-                            host.postProgress("Multi-partition format: ${p.percent}%", p.percent)
+                            host.postProgress(
+                                string(R.string.ctr_progress_dual_percent, p.percent),
+                                p.percent,
+                            )
                         }
-                        val msg = "Created 2 ${selectedTable.name} partitions on ${device.label}: FAT32 (${ByteFormatter.format(p1Bytes)}) + exFAT."
+                        val msg = string(
+                            R.string.ctr_message_dual_complete,
+                            tableLabel(selectedTable),
+                            device.label,
+                            ByteFormatter.format(p1Bytes),
+                        )
                         host.postUi {
                             summaryText.text = msg
-                            host.showMessage("Multi-partition complete", msg)
+                            host.showMessage(string(R.string.ctr_dialog_dual_complete_title), msg)
                         }
                     }
                 }
@@ -231,39 +278,45 @@ class FormatAndTestController(
 
     private fun confirmFakeCapacityTest(full: Boolean) {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        val modeName = if (full) "Full sequential capacity test" else "Quick boundary capacity probe"
+        val modeName = string(if (full) R.string.ctr_fake_mode_full else R.string.ctr_fake_mode_quick)
         AlertDialog.Builder(host.context)
             .setTitle(modeName)
-            .setMessage("Target: ${device.label}\n\nThis test WRITES deterministic verification sectors across the drive to detect fake/counterfeit capacity. Existing data will be destroyed.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Run Test") { _, _ ->
+            .setMessage(string(R.string.ctr_fake_confirm_message, device.label))
+            .setNegativeButton(string(R.string.ctr_action_cancel), null)
+            .setPositiveButton(string(R.string.ctr_action_run_test)) { _, _ ->
                 host.runIo(modeName) { token ->
                     UsbDeviceOpener.open(device).use { blockDevice ->
                         val tester = FakeCapacityTester(blockDevice)
                         val report = if (full) {
                             tester.fullTest(cancellationToken = token) { p ->
-                                host.postProgress("$modeName (${p.phase}): ${p.percent}%", p.percent)
+                                host.postProgress(
+                                    string(R.string.ctr_progress_mode_phase_percent, modeName, kit.phaseLabel(p.phase), p.percent),
+                                    p.percent,
+                                )
                             }
                         } else {
                             tester.quickProbe(cancellationToken = token) { p ->
-                                host.postProgress("$modeName (${p.phase}): ${p.percent}%", p.percent)
+                                host.postProgress(
+                                    string(R.string.ctr_progress_mode_phase_percent, modeName, kit.phaseLabel(p.phase), p.percent),
+                                    p.percent,
+                                )
                             }
                         }
                         lastFakeReport = report
                         val msg = buildString {
-                            appendLine("Verdict: ${report.verdict}")
-                            appendLine("Reported: ${ByteFormatter.format(report.reportedSizeBytes)}")
-                            appendLine("Verified usable: ${ByteFormatter.format(report.verifiedUsableBytes)}")
+                            appendLine(string(R.string.ctr_fake_report_verdict, verdictLabel(report.verdict)))
+                            appendLine(string(R.string.ctr_fake_report_reported, ByteFormatter.format(report.reportedSizeBytes)))
+                            appendLine(string(R.string.ctr_fake_report_verified, ByteFormatter.format(report.verifiedUsableBytes)))
                             appendLine(report.detail)
-                        }
+                        }.trim()
                         host.postUi {
-                            summaryText.text = msg.trim()
+                            summaryText.text = msg
                             if (!report.isGenuine && report.verifiedUsableBytes >= 64L * 1024 * 1024) {
                                 AlertDialog.Builder(host.context)
-                                    .setTitle("Counterfeit Capacity Detected")
-                                    .setMessage("$msg\nFormat a safe partition capped to the verified usable size?")
-                                    .setNegativeButton("Close", null)
-                                    .setPositiveButton("Format True Size") { _, _ ->
+                                    .setTitle(string(R.string.ctr_dialog_counterfeit_title))
+                                    .setMessage(string(R.string.ctr_dialog_counterfeit_message, msg))
+                                    .setNegativeButton(string(R.string.ctr_action_close), null)
+                                    .setPositiveButton(string(R.string.ctr_action_format_true_size)) { _, _ ->
                                         confirmSingleFormat(usableLimitBytes = report.verifiedUsableBytes)
                                     }
                                     .show()
@@ -279,40 +332,54 @@ class FormatAndTestController(
 
     private fun runFilesystemCheck() {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        host.runIo("Checking FAT/exFAT metadata") { token ->
+        host.runIo(string(R.string.ctr_progress_fs_check)) { token ->
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val parts = ReadOnlyVolumeOpener.discoverPartitions(blockDevice)
                 val target = parts.firstOrNull { it.fileSystem == "FAT32" || it.fileSystem == "exFAT" }
-                    ?: throw IllegalStateException("No FAT32 or exFAT partition found on ${device.label}.")
+                    ?: throw IllegalStateException(string(R.string.ctr_error_no_fat_exfat, device.label))
                 val checker = FileSystemHealthChecker(blockDevice)
                 val report = checker.checkPartition(target.startLba, token)
                 val text = buildString {
-                    appendLine("Partition #${target.index} (${target.tableType}, LBA ${target.startLba})")
-                    appendLine("Filesystem: ${report.fileSystem}  Label: ${report.volumeLabel ?: "-"}")
-                    appendLine("Healthy: ${report.isHealthy}  Dirty flag: ${report.dirtyFlagSet}")
+                    appendLine(string(R.string.ctr_fs_check_partition, target.index, target.tableType, target.startLba))
+                    appendLine(string(R.string.ctr_fs_check_volume, report.fileSystem, report.volumeLabel ?: "-"))
+                    appendLine(
+                        string(
+                            R.string.ctr_fs_check_flags,
+                            string(if (report.isHealthy) R.string.ctr_value_yes else R.string.ctr_value_no),
+                            string(if (report.dirtyFlagSet) R.string.ctr_value_yes else R.string.ctr_value_no),
+                        ),
+                    )
                     appendLine()
-                    report.findings.forEach { appendLine("[${it.severity}] ${it.message}") }
-                }
+                    report.findings.forEach {
+                        appendLine(string(R.string.ctr_fs_check_finding, severityLabel(it.severity), it.message))
+                    }
+                }.trim()
                 host.postUi {
-                    summaryText.text = text.trim()
+                    summaryText.text = text
                     if (report.dirtyFlagSet) {
                         AlertDialog.Builder(host.context)
-                            .setTitle("Filesystem Check")
-                            .setMessage("$text\nClear the 'not safely removed' dirty flag now?")
-                            .setNegativeButton("Close", null)
-                            .setPositiveButton("Clear Dirty Flag") { _, _ ->
-                                host.runIo("Clearing dirty flag") {
+                            .setTitle(string(R.string.ctr_dialog_fs_check_title))
+                            .setMessage(string(R.string.ctr_fs_check_dirty_prompt, text))
+                            .setNegativeButton(string(R.string.ctr_action_close), null)
+                            .setPositiveButton(string(R.string.ctr_action_clear_dirty)) { _, _ ->
+                                host.runIo(string(R.string.ctr_progress_clear_dirty)) {
                                     UsbDeviceOpener.open(device).use { dev ->
                                         val cleared = FileSystemHealthChecker(dev).clearDirtyFlag(target.startLba)
                                         host.postUi {
-                                            host.showMessage("Dirty Flag", if (cleared) "Volume dirty flag cleared." else "Dirty flag was already clear.")
+                                            host.showMessage(
+                                                string(R.string.ctr_dialog_dirty_title),
+                                                string(
+                                                    if (cleared) R.string.ctr_message_dirty_cleared
+                                                    else R.string.ctr_message_dirty_clear_noop,
+                                                ),
+                                            )
                                         }
                                     }
                                 }
                             }
                             .show()
                     } else {
-                        host.showMessage("Filesystem Check", text)
+                        host.showMessage(string(R.string.ctr_dialog_fs_check_title), text)
                     }
                 }
             }
@@ -322,20 +389,26 @@ class FormatAndTestController(
     private fun confirmWriteReadBenchmark() {
         val device = host.requireAuthorizedUsbDevice() ?: return
         AlertDialog.Builder(host.context)
-            .setTitle("Destructive Write+Read Benchmark")
-            .setMessage("Writes up to 64 MiB at the start of ${device.label}, flushes, and reads it back. Existing partitions on this drive will be overwritten.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Run Benchmark") { _, _ ->
-                host.runIo("Write+Read benchmark") { token ->
+            .setTitle(string(R.string.ctr_benchmark_title))
+            .setMessage(string(R.string.ctr_benchmark_message, device.label))
+            .setNegativeButton(string(R.string.ctr_action_cancel), null)
+            .setPositiveButton(string(R.string.ctr_action_run_benchmark)) { _, _ ->
+                host.runIo(string(R.string.ctr_progress_benchmark)) { token ->
                     UsbDeviceOpener.open(device).use { blockDevice ->
                         val res = WriteReadBenchmark(blockDevice).run(cancellationToken = token) { p ->
-                            host.postProgress("Benchmark (${p.phase}): ${p.percent}%", p.percent)
+                            host.postProgress(
+                                string(R.string.ctr_progress_benchmark_phase_percent, kit.phaseLabel(p.phase), p.percent),
+                                p.percent,
+                            )
                         }
-                        val msg = "Write: ${ByteFormatter.format(res.writeResult.bytesPerSecond)}/s\n" +
-                            "Read:  ${ByteFormatter.format(res.readResult.bytesPerSecond)}/s"
+                        val msg = string(
+                            R.string.ctr_benchmark_result,
+                            ByteFormatter.format(res.writeResult.bytesPerSecond),
+                            ByteFormatter.format(res.readResult.bytesPerSecond),
+                        )
                         host.postUi {
                             summaryText.text = msg
-                            host.showMessage("Write+Read Benchmark", msg)
+                            host.showMessage(string(R.string.ctr_dialog_benchmark_title), msg)
                         }
                     }
                 }

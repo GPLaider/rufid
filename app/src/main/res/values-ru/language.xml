@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_button">Язык</string>
+    <string name="language_dialog_title">Язык приложения</string>
+    <string name="language_system_default">Как в системе</string>
+    <string name="language_switch_blocked">Завершите или отмените текущую операцию, чтобы сменить язык.</string>
+</resources>

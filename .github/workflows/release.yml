@@ -6,6 +6,10 @@ on:
     tags:
       - "v*"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -19,9 +23,6 @@ jobs:
     env:
       ANDROID_API: "24"
       NDK_VERSION: "29.0.14206865"
-      RUFID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-      RUFID_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
-      RUFID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -63,12 +64,23 @@ jobs:
           export ANDROID_NDK_HOME="${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}"
           bash scripts/fdroid/stage-source-payloads.sh
 
+      - name: Package release source
+        run: |
+          TAG="manual"
+          if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          bash scripts/payloads/package-release-source.sh "${TAG}"
+
       - name: Build and test release
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease
 
       - name: Sign release APK
         env:
           SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
+          RUFID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          RUFID_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          RUFID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           test -n "${SIGNING_KEY_BASE64}"
           test -n "${RUFID_KEY_ALIAS}"
@@ -77,11 +89,14 @@ jobs:
           KEYSTORE="${RUNNER_TEMP}/rufid-release.p12"
           printf '%s' "${SIGNING_KEY_BASE64}" | base64 --decode > "${KEYSTORE}"
           BUILD_TOOLS="${ANDROID_SDK_ROOT}/build-tools/36.0.0"
-          TAG="${GITHUB_REF_NAME:-manual}"
+          TAG="manual"
+          if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
           UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED="${RUNNER_TEMP}/Rufid-${TAG}-aligned.apk"
           SIGNED="Rufid-${TAG}.apk"
-          "${BUILD_TOOLS}/zipalign" -f -p 4 "${UNSIGNED}" "${ALIGNED}"
+          "${BUILD_TOOLS}/zipalign" -f -P 16 4 "${UNSIGNED}" "${ALIGNED}"
           "${BUILD_TOOLS}/apksigner" sign \
             --ks "${KEYSTORE}" \
             --ks-type PKCS12 \
@@ -91,23 +106,8 @@ jobs:
             --out "${SIGNED}" \
             "${ALIGNED}"
           "${BUILD_TOOLS}/apksigner" verify --verbose --print-certs "${SIGNED}"
+          "${BUILD_TOOLS}/zipalign" -c -P 16 4 "${SIGNED}"
           sha256sum "${SIGNED}" | tee "${SIGNED}.sha256"
-
-      - name: Publish tagged release assets
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          NOTES="release-notes-${GITHUB_REF_NAME}.md"
-          if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release create "${GITHUB_REF_NAME}" \
-              --title "Rufid ${GITHUB_REF_NAME#v}" \
-              --notes-file "${NOTES}"
-          fi
-          gh release upload "${GITHUB_REF_NAME}" \
-            "Rufid-${GITHUB_REF_NAME}.apk" \
-            "Rufid-${GITHUB_REF_NAME}.apk.sha256" \
-            --clobber
 
       - name: Attest build provenance for tagged release APK
         if: startsWith(github.ref, 'refs/tags/v')
@@ -115,13 +115,182 @@ jobs:
         with:
           subject-path: Rufid-${{ github.ref_name }}.apk
 
+      - name: Publish tagged release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          SEMVER_TAG='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$TAG" =~ $SEMVER_TAG ]]; then
+            echo "Tag is not a v<semver> release tag: ${TAG}" >&2
+            exit 1
+          fi
+          TITLE="Rufid ${VERSION}"
+          NOTES="release-notes-${TAG}.md"
+          APK_NAME="Rufid-${TAG}.apk"
+          APK_CHECKSUM="${APK_NAME}.sha256"
+          SOURCE_NAME="Rufid-${TAG}-source.tar.gz"
+          SOURCE_CHECKSUM="${SOURCE_NAME}.sha256"
+
+          verify_sidecar() {
+            local file="$1"
+            local sidecar="$2"
+            local lines listed_name
+            if [[ ! -s "$file" || ! -s "$sidecar" ]]; then
+              echo "Missing release file or checksum: ${file} ${sidecar}" >&2
+              exit 1
+            fi
+            lines="$(awk 'END { print NR }' "$sidecar")"
+            listed_name="$(awk '{ name=$2; sub(/^\*/, "", name); print name }' "$sidecar")"
+            if [[ "$lines" != "1" || "$listed_name" != "$file" ]]; then
+              echo "Invalid checksum sidecar: ${sidecar}" >&2
+              exit 1
+            fi
+            sha256sum --check --strict "$sidecar"
+          }
+          verify_sidecar "$APK_NAME" "$APK_CHECKSUM"
+          verify_sidecar "$SOURCE_NAME" "$SOURCE_CHECKSUM"
+          if [[ ! -s "$NOTES" ]]; then
+            echo "Missing release notes file: ${NOTES}" >&2
+            exit 1
+          fi
+          LOCAL_NOTES="$(cat "$NOTES")"
+
+          local_asset_line() {
+            local file="$1"
+            local hash size
+            hash="$(sha256sum -- "$file" | awk '{ print $1 }')"
+            size="$(stat -c %s -- "$file")"
+            printf '%s\t%s\tsha256:%s\n' "$file" "$size" "$hash"
+          }
+          LOCAL_SET="$( {
+            local_asset_line "$APK_NAME"
+            local_asset_line "$APK_CHECKSUM"
+            local_asset_line "$SOURCE_NAME"
+            local_asset_line "$SOURCE_CHECKSUM"
+          } | LC_ALL=C sort )"
+
+          verify_release_set() {
+            local release_id="$1"
+            local expected_draft="$2"
+            local release_json asset_count remote_set remote_title remote_notes
+            release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}")"
+            if ! jq -e --arg tag "$TAG" --arg draft "$expected_draft" \
+                '.tag_name == $tag and ((.draft | tostring) == $draft)' >/dev/null <<<"$release_json"; then
+              echo "Release ${release_id} does not match ${TAG} (draft=${expected_draft})." >&2
+              return 1
+            fi
+            if [[ "$expected_draft" == "true" ]]; then
+              remote_title="$(jq -r '.name // ""' <<<"$release_json")"
+              remote_notes="$(jq -r '.body // ""' <<<"$release_json")"
+              if [[ "$remote_title" != "$TITLE" || "$remote_notes" != "$LOCAL_NOTES" ]]; then
+                echo "Draft release ${release_id} title or release notes do not match." >&2
+                return 1
+              fi
+            fi
+            asset_count="$(jq -r '.assets | length' <<<"$release_json")"
+            if [[ "$asset_count" != "4" ]]; then
+              echo "Release ${release_id} has ${asset_count} assets; expected 4." >&2
+              return 1
+            fi
+            remote_set="$(jq -r '.assets[] | [.name, (.size | tostring), ((.digest // "") | ascii_downcase)] | @tsv' <<<"$release_json" | LC_ALL=C sort)"
+            if [[ "$remote_set" != "$LOCAL_SET" ]]; then
+              echo "Release ${release_id} assets do not match local files." >&2
+              printf 'Expected:\n%s\nActual:\n%s\n' "$LOCAL_SET" "$remote_set" >&2
+              return 1
+            fi
+          }
+
+          EXISTING_JSON=""
+          if EXISTING_JSON="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json databaseId,isDraft,tagName,name,body,assets 2>/dev/null)"; then
+            :
+          else
+            EXISTING_JSON=""
+          fi
+
+          if [[ -n "$EXISTING_JSON" ]]; then
+            RELEASE_ID="$(jq -r '.databaseId' <<<"$EXISTING_JSON")"
+            RELEASE_IS_DRAFT="$(jq -r '.isDraft | tostring' <<<"$EXISTING_JSON")"
+            RELEASE_TAG="$(jq -r '.tagName // ""' <<<"$EXISTING_JSON")"
+            RELEASE_NAME="$(jq -r '.name // ""' <<<"$EXISTING_JSON")"
+            RELEASE_NOTES="$(jq -r '.body // ""' <<<"$EXISTING_JSON")"
+            RELEASE_ASSET_COUNT="$(jq -r '.assets | length' <<<"$EXISTING_JSON")"
+            if [[ ! "$RELEASE_ID" =~ ^[0-9]+$ || "$RELEASE_TAG" != "$TAG" || ( "$RELEASE_IS_DRAFT" != "true" && "$RELEASE_IS_DRAFT" != "false" ) || ! "$RELEASE_ASSET_COUNT" =~ ^[0-9]+$ ]]; then
+              echo "Invalid existing release metadata for ${TAG}." >&2
+              exit 1
+            fi
+            if [[ "$RELEASE_IS_DRAFT" != "true" ]]; then
+              if verify_release_set "$RELEASE_ID" false; then
+                echo "Release ${TAG} is already published with the verified asset set; skipping."
+                exit 0
+              fi
+              echo "Release ${TAG} is already published with a different asset set; refusing to modify." >&2
+              exit 1
+            fi
+            if [[ "$RELEASE_NAME" != "$TITLE" || "$RELEASE_NOTES" != "$LOCAL_NOTES" ]]; then
+              echo "Existing draft for ${TAG} has mismatched title or release notes; refusing to resume." >&2
+              exit 1
+            fi
+            if [[ "$RELEASE_ASSET_COUNT" != "0" ]]; then
+              echo "Existing draft ${RELEASE_ID} for ${TAG} already has assets; inspect draft manually." >&2
+              exit 1
+            fi
+            echo "Resuming existing empty draft release ${RELEASE_ID} for ${TAG}."
+          else
+            gh release create "$TAG" \
+              --draft \
+              --verify-tag \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "$TITLE" \
+              --notes-file "$NOTES"
+            RELEASE_ID="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json databaseId --jq '.databaseId')"
+            if [[ ! "$RELEASE_ID" =~ ^[0-9]+$ ]]; then
+              echo "Could not resolve numeric release ID for draft ${TAG}." >&2
+              exit 1
+            fi
+            echo "Created draft release ${RELEASE_ID} for ${TAG}."
+          fi
+
+          UPLOAD_TARGET_JSON="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json databaseId,isDraft,tagName,name,body,assets)"
+          UPLOAD_TARGET_ID="$(jq -r '.databaseId' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_DRAFT="$(jq -r '.isDraft | tostring' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_TAG="$(jq -r '.tagName // ""' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_TITLE="$(jq -r '.name // ""' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_NOTES="$(jq -r '.body // ""' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_ASSET_COUNT="$(jq -r '.assets | length' <<<"$UPLOAD_TARGET_JSON")"
+          if [[ "$UPLOAD_TARGET_ID" != "$RELEASE_ID" || "$UPLOAD_TARGET_DRAFT" != "true" || "$UPLOAD_TARGET_TAG" != "$TAG" || "$UPLOAD_TARGET_TITLE" != "$TITLE" || "$UPLOAD_TARGET_NOTES" != "$LOCAL_NOTES" || "$UPLOAD_TARGET_ASSET_COUNT" != "0" ]]; then
+            echo "Refusing to upload: ${TAG} is not the verified empty draft release ${RELEASE_ID}." >&2
+            exit 1
+          fi
+
+          gh release upload "$TAG" \
+            "${APK_NAME}" \
+            "${APK_CHECKSUM}" \
+            "${SOURCE_NAME}" \
+            "${SOURCE_CHECKSUM}" \
+            --repo "${GITHUB_REPOSITORY}"
+
+          if ! verify_release_set "$RELEASE_ID" true; then
+            echo "Draft release ${RELEASE_ID} did not pass asset verification; leaving it as a draft." >&2
+            exit 1
+          fi
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
+            -F draft=false \
+            -f make_latest=true >/dev/null
+          echo "Published release ${TAG}."
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: rufid-release-${{ github.ref_name }}
+          name: rufid-release-${{ github.ref_type == 'tag' && github.ref_name || 'manual' }}
           path: |
             Rufid-*.apk
             Rufid-*.apk.sha256
+            Rufid-*-source.tar.gz
+            Rufid-*-source.tar.gz.sha256
 
       - name: Remove decoded signing key
         if: always()

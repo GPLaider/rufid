@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_button">언어</string>
+    <string name="language_dialog_title">앱 언어</string>
+    <string name="language_system_default">시스템 기본값</string>
+    <string name="language_switch_blocked">언어를 바꾸려면 현재 작업을 끝내거나 취소하세요.</string>
+</resources>

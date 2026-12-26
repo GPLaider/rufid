@@ -71,6 +71,10 @@ If `shellcheck` is available:
 shellcheck -x -S warning scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
 ```
 
+## Translation
+
+For interface translations, see [docs/TRANSLATING.md](docs/TRANSLATING.md). Contributors do not need a third-party tool.
+
 ## Project Constraints
 
 - License: GPL-3.0-or-later.

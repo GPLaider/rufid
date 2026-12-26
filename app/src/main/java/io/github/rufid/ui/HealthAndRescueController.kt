@@ -11,10 +11,12 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.rufid.R
 import io.github.rufid.archive.ArchiveEntryInfo
 import io.github.rufid.core.ByteFormatter
 import io.github.rufid.health.AtaIdentifyInfo
 import io.github.rufid.health.BadSectorReallocator
+import io.github.rufid.health.BadSectorWriteChallenge
 import io.github.rufid.health.BridgeReportCard
 import io.github.rufid.health.NvmeUsbBridgeReader
 import io.github.rufid.health.RescueCopier
@@ -49,34 +51,58 @@ class HealthAndRescueController(
 
     private lateinit var reportPreview: TextView
 
+    private fun string(resId: Int, vararg args: Any): String = host.context.getString(resId, *args)
+
+    private fun selfTestLabel(mode: SmartSelfTestMode): String = when (mode) {
+        SmartSelfTestMode.Short -> string(R.string.ctr_selftest_short)
+        SmartSelfTestMode.Extended -> string(R.string.ctr_selftest_extended)
+        SmartSelfTestMode.Conveyance -> string(R.string.ctr_selftest_conveyance)
+        SmartSelfTestMode.Abort -> string(R.string.ctr_selftest_abort)
+    }
+
+    private fun badSectorWritePrompt(
+        challenge: BadSectorWriteChallenge,
+        allowZeroUnreadable: Boolean,
+    ): String = string(
+        R.string.ctr_bad_write_prompt,
+        challenge.driveModel,
+        challenge.driveSizeBytes,
+        challenge.targetLbas.size,
+        string(
+            if (allowZeroUnreadable) R.string.ctr_bad_write_prompt_zero_yes
+            else R.string.ctr_bad_write_prompt_zero_no,
+        ),
+        challenge.confirmationCode,
+    )
+
     fun buildView(): View {
         val container = LinearLayout(host.context).apply {
             orientation = LinearLayout.VERTICAL
         }
 
-        container.addView(kit.panel("Drive health & SMART (read-only)") {
-            addView(kit.hintLabel("Reads SMART via SAT-16/SAT-12 or NVMe bridge pass-through. Never writes unless bad-sector write-back is explicitly confirmed."))
+        container.addView(kit.panel(string(R.string.ctr_health_panel_title)) {
+            addView(kit.hintLabel(string(R.string.ctr_health_panel_hint)))
             addView(kit.buttonRow(
-                kit.actionButton("READ SMART / NVME", RufidButtonTone.Primary) { readHealthReport() },
-                kit.actionButton("BRIDGE CARD", RufidButtonTone.Secondary) { runBridgeReportCard() },
+                kit.actionButton(string(R.string.ctr_action_read_smart), RufidButtonTone.Primary) { readHealthReport() },
+                kit.actionButton(string(R.string.ctr_action_bridge_card), RufidButtonTone.Secondary) { runBridgeReportCard() },
             ))
             addView(kit.buttonRow(
-                kit.actionButton("SELF-TEST", RufidButtonTone.Secondary) { promptSelfTest() },
-                kit.actionButton("COPY REPORT", RufidButtonTone.Secondary) { copyLastReport() },
+                kit.actionButton(string(R.string.ctr_action_self_test), RufidButtonTone.Secondary) { promptSelfTest() },
+                kit.actionButton(string(R.string.ctr_action_copy_report), RufidButtonTone.Secondary) { copyLastReport() },
             ))
-            addView(kit.checkOption("Redact serial number in reports", checked = true) { redactSerial = it })
+            addView(kit.checkOption(string(R.string.ctr_option_redact_serial), checked = true) { redactSerial = it })
         })
 
-        container.addView(kit.panel("Surface scan & failing-drive rescue") {
-            addView(kit.hintLabel("Surface scan uses SCSI VERIFY (fallback READ) with 60 °C thermal stop. Rescue copy skips bad spans first and resumes via mapfile."))
+        container.addView(kit.panel(string(R.string.ctr_rescue_panel_title)) {
+            addView(kit.hintLabel(string(R.string.ctr_rescue_panel_hint)))
             addView(kit.buttonRow(
-                kit.actionButton("SURFACE SCAN", RufidButtonTone.Primary) { runSurfaceScan() },
-                kit.actionButton("RESCUE COPY", RufidButtonTone.Primary) { runResumableRescueCopy() },
+                kit.actionButton(string(R.string.ctr_action_surface_scan), RufidButtonTone.Primary) { runSurfaceScan() },
+                kit.actionButton(string(R.string.ctr_action_rescue_copy), RufidButtonTone.Primary) { runResumableRescueCopy() },
             ))
             addView(kit.buttonRow(
-                kit.actionButton("BAD-SECTOR WRITE (HDD)", RufidButtonTone.Danger) { promptGuardedBadSectorWrite() },
+                kit.actionButton(string(R.string.ctr_action_bad_sector_write), RufidButtonTone.Danger) { promptGuardedBadSectorWrite() },
             ))
-            reportPreview = kit.bodyText("No drive health report captured yet.")
+            reportPreview = kit.bodyText(string(R.string.ctr_health_report_initial))
             addView(reportPreview)
         })
 
@@ -85,14 +111,14 @@ class HealthAndRescueController(
 
     private fun runBridgeReportCard() {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        host.runIo("Probing USB bridge") {
+        host.runIo(string(R.string.ctr_progress_probe_bridge)) {
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val caps = BridgeReportCard(blockDevice).probe()
                 val text = caps.formatReport()
                 lastReportText = text
                 host.postUi {
                     reportPreview.text = text.trim()
-                    host.showMessage("USB Bridge Report Card", text)
+                    host.showMessage(string(R.string.ctr_dialog_bridge_title), text)
                 }
             }
         }
@@ -100,7 +126,7 @@ class HealthAndRescueController(
 
     private fun readHealthReport() {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        host.runIo("Reading drive SMART health") {
+        host.runIo(string(R.string.ctr_progress_read_smart)) {
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val sata = runCatching { SatSmartReader(blockDevice).readSmartReport() }.getOrNull()
                 if (sata != null) {
@@ -110,7 +136,7 @@ class HealthAndRescueController(
                     lastReportText = text
                     host.postUi {
                         reportPreview.text = text.trim()
-                        host.showMessage("SATA SMART Health", text)
+                        host.showMessage(string(R.string.ctr_dialog_sata_smart_title), text)
                     }
                     return@use
                 }
@@ -122,7 +148,7 @@ class HealthAndRescueController(
                 lastReportText = text
                 host.postUi {
                     reportPreview.text = text.trim()
-                    host.showMessage("NVMe Health Log", text)
+                    host.showMessage(string(R.string.ctr_dialog_nvme_health_title), text)
                 }
             }
         }
@@ -131,16 +157,17 @@ class HealthAndRescueController(
     private fun promptSelfTest() {
         val device = host.requireAuthorizedUsbDevice() ?: return
         val modes = SmartSelfTestMode.entries
-        val labels = modes.map { it.label }.toTypedArray()
+        val labels = modes.map { selfTestLabel(it) }.toTypedArray()
         AlertDialog.Builder(host.context)
-            .setTitle("Run Drive Self-Test")
+            .setTitle(string(R.string.ctr_selftest_title))
             .setItems(labels) { _, which ->
                 val mode = modes[which]
-                host.runIo(mode.label) {
+                val label = selfTestLabel(mode)
+                host.runIo(label) {
                     UsbDeviceOpener.open(device).use { blockDevice ->
                         SatSmartReader(blockDevice).executeSelfTest(mode)
                         host.postUi {
-                            host.showMessage(mode.label, "Command sent to ${device.label}. Re-read SMART after test finishes to inspect the self-test log.")
+                            host.showMessage(label, string(R.string.ctr_selftest_command_sent, device.label))
                         }
                     }
                 }
@@ -150,7 +177,7 @@ class HealthAndRescueController(
 
     private fun runSurfaceScan() {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        host.runIo("Surface scanning ${device.label}") { token ->
+        host.runIo(string(R.string.ctr_progress_surface_scan, device.label)) { token ->
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val smartReader = SatSmartReader(blockDevice)
                 val tempProvider: () -> Int? = {
@@ -162,25 +189,47 @@ class HealthAndRescueController(
                     temperatureProvider = tempProvider,
                     maxTemperatureCelsius = 60,
                 ).scan(cancellationToken = token) { p ->
-                    host.postProgress("Surface scan: ${p.percent}% (${p.bytesDone}/${p.bytesTotal} sectors)", p.percent)
+                    host.postProgress(
+                        string(R.string.ctr_progress_surface_scan_percent, p.percent, p.bytesDone, p.bytesTotal),
+                        p.percent,
+                    )
                 }
                 lastScanReport = report
                 val text = buildString {
-                    appendLine("=== Surface Scan Summary ===")
-                    appendLine("Scanned sectors: ${report.scannedSectors}")
-                    appendLine("Method: ${if (report.usedScsiVerify) "SCSI VERIFY" else "Block READ"}")
-                    appendLine("Latency avg/max: ${report.averageLatencyMs} ms / ${report.maxLatencyMs} ms (${report.latencyBuckets.size} buckets)")
-                    report.peakTemperatureCelsius?.let { appendLine("Peak temperature: $it °C") }
-                    if (report.stoppedForTemperature) appendLine("STOPPED: drive reached thermal safety limit (60 °C).")
-                    appendLine("Bad/retried sectors: ${report.badSectors.size}")
+                    appendLine(string(R.string.ctr_surface_summary_header))
+                    appendLine(string(R.string.ctr_surface_summary_scanned, report.scannedSectors))
+                    appendLine(
+                        string(
+                            R.string.ctr_surface_summary_method,
+                            string(
+                                if (report.usedScsiVerify) R.string.ctr_method_scsi_verify
+                                else R.string.ctr_method_block_read,
+                            ),
+                        ),
+                    )
+                    appendLine(
+                        string(
+                            R.string.ctr_surface_summary_latency,
+                            report.averageLatencyMs,
+                            report.maxLatencyMs,
+                            report.latencyBuckets.size,
+                        ),
+                    )
+                    report.peakTemperatureCelsius?.let {
+                        appendLine(string(R.string.ctr_surface_summary_peak_temp, it))
+                    }
+                    if (report.stoppedForTemperature) {
+                        appendLine(string(R.string.ctr_surface_summary_thermal_stop))
+                    }
+                    appendLine(string(R.string.ctr_surface_summary_bad_sectors, report.badSectors.size))
                     report.badSectors.take(20).forEach { b ->
-                        appendLine("  LBA ${b.lba}: ${b.detail}")
+                        appendLine(string(R.string.ctr_surface_bad_sector_row, b.lba, b.detail))
                     }
                 }
                 lastReportText = text
                 host.postUi {
                     reportPreview.text = text.trim()
-                    host.showMessage("Surface Scan Complete", text)
+                    host.showMessage(string(R.string.ctr_dialog_surface_scan_complete), text)
                 }
             }
         }
@@ -189,7 +238,7 @@ class HealthAndRescueController(
     private fun runResumableRescueCopy() {
         val device = host.requireAuthorizedUsbDevice() ?: return
         host.requestExportTree { treeUri ->
-            host.runIo("Resumable rescue copy") { token ->
+            host.runIo(string(R.string.ctr_progress_rescue_copy)) { token ->
                 val rescueDir = File(host.context.filesDir, "rescue").also { it.mkdirs() }
                 val safeKey = "${device.device.vendorId}_${device.device.productId}"
                 val stageImg = File(rescueDir, "rescue_$safeKey.img")
@@ -201,7 +250,15 @@ class HealthAndRescueController(
                         mapfile = mapFile,
                         cancellationToken = token,
                     ) { p ->
-                        host.postProgress("Rescue (${p.phase}): ${p.percent}% (${ByteFormatter.format(p.bytesDone)})", p.percent)
+                        host.postProgress(
+                            string(
+                                R.string.ctr_progress_rescue_phase,
+                                kit.phaseLabel(p.phase),
+                                p.percent,
+                                ByteFormatter.format(p.bytesDone),
+                            ),
+                            p.percent,
+                        )
                     }
                 }
 
@@ -214,13 +271,27 @@ class HealthAndRescueController(
                     mapFile.inputStream().use { it.copyTo(out) }
                 }
 
-                val msg = "Rescued: ${ByteFormatter.format(res.rescuedBytes)} / ${ByteFormatter.format(res.totalBytes)}\n" +
-                    "Unrecoverable bad bytes: ${ByteFormatter.format(res.badBytes)} (${res.badSectorRanges.size} spans)\n" +
-                    "Exported image + mapfile to selected folder."
+                val msg = buildString {
+                    appendLine(
+                        string(
+                            R.string.ctr_rescue_report_rescued,
+                            ByteFormatter.format(res.rescuedBytes),
+                            ByteFormatter.format(res.totalBytes),
+                        ),
+                    )
+                    appendLine(
+                        string(
+                            R.string.ctr_rescue_report_bad,
+                            ByteFormatter.format(res.badBytes),
+                            res.badSectorRanges.size,
+                        ),
+                    )
+                    append(string(R.string.ctr_rescue_report_exported))
+                }
                 lastReportText = msg
                 host.postUi {
                     reportPreview.text = msg
-                    host.showMessage("Rescue Copy Complete", msg)
+                    host.showMessage(string(R.string.ctr_dialog_rescue_complete), msg)
                 }
             }
         }
@@ -231,14 +302,14 @@ class HealthAndRescueController(
         val smart = lastSmartReport
         if (lastIsNvme || smart == null) {
             host.showMessage(
-                "Bad-Sector Write Refused",
-                "Read SATA SMART first to confirm an HDD target. Bad-sector writes are refused on SSD/NVMe drives and when drive identity is unknown.",
+                string(R.string.ctr_dialog_bad_write_refused_title),
+                string(R.string.ctr_message_bad_write_refused),
             )
             return
         }
         val identify: AtaIdentifyInfo = smart.identify
 
-        host.runIo("Preparing bad-sector write challenge") {
+        host.runIo(string(R.string.ctr_progress_prepare_bad_write)) {
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val reallocator = BadSectorReallocator(blockDevice, SatSmartReader(blockDevice))
                 val lbas = reallocator.extractDiscoveredLbas(lastScanReport, smart)
@@ -250,27 +321,27 @@ class HealthAndRescueController(
                         setPadding(kit.dp(16), kit.dp(8), kit.dp(16), kit.dp(4))
                     }
                     val zeroBox = CheckBox(host.context).apply {
-                        text = "Overwrite unreadable sectors with zeros (DESTRUCTIVE)"
+                        text = string(R.string.ctr_option_zero_unreadable)
                         isChecked = false
                     }
                     val codeInput = EditText(host.context).apply {
-                        hint = "Type ${previewChallenge.confirmationCode}"
+                        hint = string(R.string.ctr_hint_type_code, previewChallenge.confirmationCode)
                         inputType = InputType.TYPE_CLASS_NUMBER
                         setSingleLine(true)
                     }
                     dialogLayout.addView(zeroBox)
                     dialogLayout.addView(codeInput)
 
-                    AlertDialog.Builder(host.context)
-                        .setTitle("Guarded Bad-Sector Write (HDD Only)")
-                        .setMessage(previewChallenge.promptMessage())
+                    val dialog = AlertDialog.Builder(host.context)
+                        .setTitle(string(R.string.ctr_dialog_bad_write_title))
+                        .setMessage(badSectorWritePrompt(previewChallenge, zeroBox.isChecked))
                         .setView(dialogLayout)
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Execute") { _, _ ->
+                        .setNegativeButton(string(R.string.ctr_action_cancel), null)
+                        .setPositiveButton(string(R.string.ctr_action_execute)) { _, _ ->
                             val allowZero = zeroBox.isChecked
                             val typed = codeInput.text?.toString().orEmpty()
                             val finalChallenge = previewChallenge.copy(allowZeroUnreadable = allowZero)
-                            host.runIo("Bad-sector write-back") { token ->
+                            host.runIo(string(R.string.ctr_progress_bad_write)) { token ->
                                 UsbDeviceOpener.open(device).use { dev ->
                                     val runner = BadSectorReallocator(dev, SatSmartReader(dev))
                                     val res = runner.executeConfirmed(
@@ -280,30 +351,52 @@ class HealthAndRescueController(
                                         isNvme = lastIsNvme,
                                         cancellationToken = token,
                                     ) { p ->
-                                        host.postProgress("Bad-sector write: ${p.bytesDone}/${p.bytesTotal}", p.percent)
+                                        host.postProgress(
+                                            string(R.string.ctr_progress_bad_write_percent, p.bytesDone, p.bytesTotal),
+                                            p.percent,
+                                        )
                                     }
                                     val msg = buildString {
-                                        appendLine("Attempted: ${res.attemptedSectors}")
-                                        appendLine("Rewritten readable sectors: ${res.rewrittenReadableSectors}")
-                                        appendLine("Zeroed unreadable sectors: ${res.zeroedUnreadableSectors}")
-                                        appendLine("Skipped unreadable sectors: ${res.skippedUnreadableSectors}")
-                                        appendLine("Failed: ${res.failedSectors}")
+                                        appendLine(string(R.string.ctr_bad_write_attempted, res.attemptedSectors))
+                                        appendLine(string(R.string.ctr_bad_write_rewritten, res.rewrittenReadableSectors))
+                                        appendLine(string(R.string.ctr_bad_write_zeroed, res.zeroedUnreadableSectors))
+                                        appendLine(string(R.string.ctr_bad_write_skipped, res.skippedUnreadableSectors))
+                                        appendLine(string(R.string.ctr_bad_write_failed, res.failedSectors))
                                         res.smartBefore?.let { b ->
-                                            appendLine("SMART before: reallocated=${b.reallocatedSectors}, pending=${b.pendingSectors}, uncorrectable=${b.uncorrectableSectors}")
+                                            appendLine(
+                                                string(
+                                                    R.string.ctr_bad_write_smart_before,
+                                                    b.reallocatedSectors,
+                                                    b.pendingSectors,
+                                                    b.uncorrectableSectors,
+                                                ),
+                                            )
                                         }
                                         res.smartAfter?.let { a ->
-                                            appendLine("SMART after:  reallocated=${a.reallocatedSectors}, pending=${a.pendingSectors}, uncorrectable=${a.uncorrectableSectors}")
+                                            appendLine(
+                                                string(
+                                                    R.string.ctr_bad_write_smart_after,
+                                                    a.reallocatedSectors,
+                                                    a.pendingSectors,
+                                                    a.uncorrectableSectors,
+                                                ),
+                                            )
                                         }
                                     }
                                     lastReportText = msg
                                     host.postUi {
                                         reportPreview.text = msg.trim()
-                                        host.showMessage("Bad-Sector Write Complete", msg)
+                                        host.showMessage(string(R.string.ctr_dialog_bad_write_complete), msg)
                                     }
                                 }
                             }
                         }
-                        .show()
+                        .create()
+                    zeroBox.setOnCheckedChangeListener { _, checked ->
+                        dialog.findViewById<TextView>(android.R.id.message)?.text =
+                            badSectorWritePrompt(previewChallenge, checked)
+                    }
+                    dialog.show()
                 }
             }
         }
@@ -311,11 +404,11 @@ class HealthAndRescueController(
 
     private fun copyLastReport() {
         if (lastReportText.isBlank()) {
-            host.postStatus("No report available to copy yet.")
+            host.postStatus(string(R.string.ctr_status_no_report))
             return
         }
         val cm = host.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Rufid Health Report", lastReportText))
-        host.postStatus("Health report copied to clipboard.")
+        cm.setPrimaryClip(ClipData.newPlainText(string(R.string.ctr_clipboard_report_label), lastReportText))
+        host.postStatus(string(R.string.ctr_status_report_copied))
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_button">语言</string>
+    <string name="language_dialog_title">应用语言</string>
+    <string name="language_system_default">跟随系统</string>
+    <string name="language_switch_blocked">更改语言前，请先完成或取消当前操作。</string>
+</resources>

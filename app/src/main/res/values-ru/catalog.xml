@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_release_windows">Официальная страница загрузки Microsoft</string>
+    <string name="catalog_note_windows">Microsoft выдаёт отдельные ссылки на ISO для каждого языка и сеанса. Откройте официальную страницу, скачайте ISO и выберите её в Rufid.</string>
+    <string name="catalog_release_ubuntu">26.04 LTS amd64</string>
+    <string name="catalog_note_ubuntu">Официальный образ Ubuntu. Rufid пытается получить SHA-256 из официального источника. Выбор не запускает загрузку ISO.</string>
+    <string name="catalog_release_fedora">x86_64</string>
+    <string name="catalog_note_fedora">Откройте официальную страницу, чтобы выбрать зеркало и получить актуальные контрольные суммы.</string>
+    <string name="catalog_release_debian">amd64</string>
+    <string name="catalog_note_debian">Небольшой установщик Debian. На официальной странице загрузки выберите образ netinst для amd64.</string>
+    <string name="catalog_release_mint">22.3 Zena 64 бита</string>
+    <string name="catalog_note_mint">Официальный образ Linux Mint. Rufid пытается получить SHA-256 из официального источника. Выбор не запускает загрузку ISO.</string>
+    <string name="catalog_release_arch">x86_64</string>
+    <string name="catalog_note_arch">Официальный установщик Arch Linux. Откройте страницу загрузки и выберите зеркало.</string>
+    <string name="catalog_release_opensuse">DVD x86_64</string>
+    <string name="catalog_note_opensuse">Официальный установщик openSUSE Tumbleweed. Откройте страницу загрузки и выберите образ DVD.</string>
+    <string name="catalog_release_alpine">x86_64</string>
+    <string name="catalog_note_alpine">Небольшой образ для аварийной оболочки и минимальной установки. Откройте официальную страницу загрузок и выберите образ Standard.</string>
+    <string name="catalog_release_systemrescue">Загрузочный ISO для восстановления x86_64</string>
+    <string name="catalog_note_systemrescue">Набор восстановления на базе Arch с GParted, fsck, ddrescue и chroot. Выберите Live-ISO x86_64 на официальной странице загрузки.</string>
+    <string name="catalog_release_gparted">Live-ISO для работы с разделами</string>
+    <string name="catalog_note_gparted">Загрузочная среда для разметки и изменения размеров дисков. Выберите Live-ISO на официальной странице загрузки.</string>
+    <string name="catalog_release_clonezilla">Live-ISO для клонирования дисков</string>
+    <string name="catalog_note_clonezilla">Открытая среда для создания образов и клонирования дисков и разделов. Выберите Live-ISO на официальной странице загрузки.</string>
+    <string name="catalog_release_memtest">Открытая утилита проверки памяти</string>
+    <string name="catalog_note_memtest">GPL-образ для проверки RAM x86/x86_64 в BIOS и UEFI. Выберите образ на официальной странице.</string>
+    <string name="catalog_error_invalid_sha256">SHA-256 должен состоять ровно из 64 шестнадцатеричных цифр (0–9, a–f).</string>
+    <string name="catalog_error_html_landing_page">По этому URL открылась HTML-страница, а не образ. Используйте прямой URL образа. На USB-накопитель ничего не записано.</string>
+    <string name="catalog_download_confirm_sha_verify">SHA-256 указан. После записи Rufid сравнивает его со скачанным потоком, а не с USB-накопителем. При несовпадении USB-накопитель может стать непригодным.</string>
+    <string name="catalog_download_confirm_sha_missing">SHA-256 не указан. Rufid не может его сравнить, поэтому запись не будет проверена.</string>
+</resources>

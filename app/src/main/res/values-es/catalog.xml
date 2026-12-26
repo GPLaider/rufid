@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_release_windows">Página oficial de descarga de Microsoft</string>
+    <string name="catalog_note_windows">Microsoft ofrece enlaces ISO distintos para cada idioma y sesión. Abre la página oficial, descarga la ISO y elígela en Rufid.</string>
+    <string name="catalog_release_ubuntu">26.04 LTS amd64</string>
+    <string name="catalog_note_ubuntu">Imagen oficial de Ubuntu. Rufid intenta obtener el SHA-256 de la fuente oficial. Elegirla no inicia la descarga de la ISO.</string>
+    <string name="catalog_release_fedora">x86_64</string>
+    <string name="catalog_note_fedora">Abre la página oficial para elegir un espejo y obtener las sumas de verificación actuales.</string>
+    <string name="catalog_release_debian">amd64</string>
+    <string name="catalog_note_debian">Instalador pequeño de Debian. En la página oficial de descarga, elige la imagen netinst amd64.</string>
+    <string name="catalog_release_mint">22.3 Zena 64 bits</string>
+    <string name="catalog_note_mint">Imagen oficial de Linux Mint. Rufid intenta obtener el SHA-256 de la fuente oficial. Elegirla no inicia la descarga de la ISO.</string>
+    <string name="catalog_release_arch">x86_64</string>
+    <string name="catalog_note_arch">Instalador oficial de Arch Linux. Abre la página de descarga y elige un espejo.</string>
+    <string name="catalog_release_opensuse">DVD x86_64</string>
+    <string name="catalog_note_opensuse">Instalador oficial de openSUSE Tumbleweed. Abre la página de descarga y elige la imagen DVD.</string>
+    <string name="catalog_release_alpine">x86_64</string>
+    <string name="catalog_note_alpine">Imagen pequeña para tareas de rescate e instalaciones mínimas. Abre la página oficial de descargas y elige la imagen Standard.</string>
+    <string name="catalog_release_systemrescue">ISO live de rescate x86_64</string>
+    <string name="catalog_note_systemrescue">Kit de recuperación basado en Arch con GParted, fsck, ddrescue y chroot. Elige la ISO live x86_64 en la página oficial de descarga.</string>
+    <string name="catalog_release_gparted">ISO live de particionado</string>
+    <string name="catalog_note_gparted">Herramienta de arranque para particionar y redimensionar discos. Elige la ISO live en la página oficial de descarga.</string>
+    <string name="catalog_release_clonezilla">ISO live de clonación de discos</string>
+    <string name="catalog_note_clonezilla">Herramienta de código abierto para crear imágenes o clonar discos y particiones. Elige la ISO live en la página oficial de descarga.</string>
+    <string name="catalog_release_memtest">Comprobador de memoria de código abierto</string>
+    <string name="catalog_note_memtest">Imagen de arranque GPL que comprueba la RAM x86/x86_64 en BIOS y UEFI. Elige la imagen en la página oficial.</string>
+    <string name="catalog_error_invalid_sha256">El SHA-256 debe tener exactamente 64 dígitos hexadecimales (0–9, a–f).</string>
+    <string name="catalog_error_html_landing_page">Esta URL devolvió una página HTML, no una imagen. Usa la URL directa de la imagen. No se escribió ningún dato en el USB.</string>
+    <string name="catalog_download_confirm_sha_verify">Hay un SHA-256 configurado. Tras escribir, Rufid lo compara con el flujo descargado, no con el USB. Si no coincide, la unidad USB puede quedar inservible.</string>
+    <string name="catalog_download_confirm_sha_missing">No hay un SHA-256 configurado. Rufid no puede compararlo, así que no se comprobará la escritura.</string>
+</resources>
