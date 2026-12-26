@@ -4,9 +4,22 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      codeql:
+        patterns:
+          - "github/codeql-action/*"
   - package-ecosystem: gradle
     directory: "/"
     schedule:
       interval: weekly
     allow:
       - dependency-type: direct
+    groups:
+      android-gradle-plugin:
+        patterns:
+          - "com.android.application"
+          - "com.android.library"
+      kotlin-plugins:
+        patterns:
+          - "org.jetbrains.kotlin.android"
+          - "org.jetbrains.kotlin.jvm"
