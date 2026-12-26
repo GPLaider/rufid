@@ -117,6 +117,12 @@ android {
         checkTestSources = false
     }
 
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     sourceSets {
         getByName("main") {
             if (nativeReadback) jniLibs.srcDir(readbackLibs)

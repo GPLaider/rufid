@@ -1,6 +1,5 @@
 package io.github.rufid
 
-import android.annotation.TargetApi
 import android.app.Activity
 import android.app.LocaleManager
 import android.content.Context
@@ -8,13 +7,11 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
-import org.xmlpull.v1.XmlPullParser
 
 object AppLanguages {
     const val SYSTEM_TAG = ""
     private const val PREFS_NAME = "rufid_language"
     private const val KEY_SELECTED = "selected_language"
-    private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
     data class AppLanguage(val tag: String, val nativeName: String)
 
@@ -33,33 +30,46 @@ object AppLanguages {
 
     fun normalizeTag(raw: String?): String {
         if (raw.isNullOrBlank()) return SYSTEM_TAG
-        return supported.firstOrNull { it.tag.equals(raw.trim(), ignoreCase = true) }?.tag ?: SYSTEM_TAG
+        val trimmed = raw.trim()
+        supported.firstOrNull { it.tag.equals(trimmed, ignoreCase = true) }?.let { return it.tag }
+        val locale = Locale.forLanguageTag(trimmed)
+        return when (locale.language.lowercase(Locale.ROOT)) {
+            "en" -> "en"
+            "ru" -> "ru"
+            "ko" -> "ko"
+            "es" -> "es"
+            "zh" -> normalizeChinese(locale)
+            else -> SYSTEM_TAG
+        }
     }
 
-    fun selectedTag(context: Context): String =
-        if (Build.VERSION.SDK_INT >= 33) applicationLocaleTag(context) else storedTag(context)
+    private fun normalizeChinese(locale: Locale): String {
+        val script = locale.script
+        if (script.isNotEmpty() && !script.equals("Hans", ignoreCase = true)) return SYSTEM_TAG
+        val country = locale.country
+        if (country.equals("TW", ignoreCase = true) ||
+            country.equals("HK", ignoreCase = true) ||
+            country.equals("MO", ignoreCase = true)
+        ) {
+            return SYSTEM_TAG
+        }
+        return "zh-Hans"
+    }
+
+    fun selectedTag(context: Context): String {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val locales = runCatching {
+                context.getSystemService(LocaleManager::class.java)?.applicationLocales
+            }.getOrNull()
+            if (locales == null || locales.isEmpty) return SYSTEM_TAG
+            return normalizeTag(locales[0]?.toLanguageTag())
+        }
+        return storedTag(context)
+    }
 
     fun choices(context: Context): List<Choice> = buildList {
         add(Choice(SYSTEM_TAG, context.getString(R.string.language_system_default)))
         supported.forEach { add(Choice(it.tag, it.nativeName)) }
-    }
-
-    fun localeConfigTags(context: Context): List<String> {
-        val parser = context.resources.getXml(R.xml.locales_config)
-        val tags = mutableListOf<String>()
-        try {
-            var event = parser.eventType
-            while (event != XmlPullParser.END_DOCUMENT) {
-                if (event == XmlPullParser.START_TAG && parser.name == "locale") {
-                    val name = parser.getAttributeValue(ANDROID_NS, "name")
-                    if (!name.isNullOrBlank()) tags.add(name)
-                }
-                event = parser.next()
-            }
-        } finally {
-            parser.close()
-        }
-        return tags
     }
 
     fun saveSelection(context: Context, tag: String) {
@@ -72,7 +82,15 @@ object AppLanguages {
     fun applySelection(activity: Activity, tag: String) {
         val normalized = normalizeTag(tag)
         if (Build.VERSION.SDK_INT >= 33) {
-            applyToLocaleManager(activity, normalized)
+            val manager = activity.getSystemService(LocaleManager::class.java)
+            if (manager != null) {
+                manager.applicationLocales =
+                    if (normalized.isEmpty()) {
+                        LocaleList.getEmptyLocaleList()
+                    } else {
+                        LocaleList.forLanguageTags(normalized)
+                    }
+            }
         } else {
             saveSelection(activity, normalized)
             if (!activity.isFinishing) activity.recreate()
@@ -88,22 +106,6 @@ object AppLanguages {
         configuration.setLocale(locale)
         configuration.setLayoutDirection(locale)
         return base.createConfigurationContext(configuration)
-    }
-
-    @TargetApi(33)
-    private fun applyToLocaleManager(context: Context, tag: String) {
-        val manager = context.getSystemService(LocaleManager::class.java) ?: return
-        manager.applicationLocales =
-            if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
-    }
-
-    @TargetApi(33)
-    private fun applicationLocaleTag(context: Context): String {
-        val locales = runCatching {
-            context.getSystemService(LocaleManager::class.java)?.applicationLocales
-        }.getOrNull()
-        if (locales == null || locales.isEmpty) return SYSTEM_TAG
-        return normalizeTag(locales[0]?.toLanguageTag())
     }
 
     private fun storedTag(context: Context): String =

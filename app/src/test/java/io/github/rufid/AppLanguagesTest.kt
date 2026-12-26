@@ -21,6 +21,27 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
+import org.xmlpull.v1.XmlPullParser
+
+private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
+
+private fun localeConfigTags(context: Context): List<String> {
+    val parser = context.resources.getXml(R.xml.locales_config)
+    val tags = mutableListOf<String>()
+    try {
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && parser.name == "locale") {
+                val name = parser.getAttributeValue(ANDROID_NS, "name")
+                if (!name.isNullOrBlank()) tags.add(name)
+            }
+            event = parser.next()
+        }
+    } finally {
+        parser.close()
+    }
+    return tags
+}
 
 private fun View.descendants(): Sequence<View> = sequence {
     yield(this@descendants)
@@ -58,9 +79,25 @@ class AppLanguagesTest {
     fun normalizeTagRejectsUnsupportedTags() {
         assertEquals("", AppLanguages.normalizeTag(null))
         assertEquals("", AppLanguages.normalizeTag("fr"))
-        assertEquals("", AppLanguages.normalizeTag("zh-CN"))
+        assertEquals("", AppLanguages.normalizeTag("zh-TW"))
+        assertEquals("", AppLanguages.normalizeTag("zh-Hant"))
+        assertEquals("", AppLanguages.normalizeTag("zh-HK"))
+        assertEquals("", AppLanguages.normalizeTag("zh-MO"))
         assertEquals("ko", AppLanguages.normalizeTag("KO"))
         assertEquals("zh-Hans", AppLanguages.normalizeTag("zh-hans"))
+    }
+
+    @Test
+    fun normalizeTagHandlesRegionTags() {
+        assertEquals("en", AppLanguages.normalizeTag("en-US"))
+        assertEquals("es", AppLanguages.normalizeTag("es-ES"))
+        assertEquals("ru", AppLanguages.normalizeTag("ru-RU"))
+        assertEquals("ko", AppLanguages.normalizeTag("ko-KR"))
+        assertEquals("zh-Hans", AppLanguages.normalizeTag("zh-CN"))
+        assertEquals("zh-Hans", AppLanguages.normalizeTag("zh-SG"))
+        assertEquals("zh-Hans", AppLanguages.normalizeTag("zh-Hans-CN"))
+        assertEquals("", AppLanguages.normalizeTag("zh-Hant-CN"))
+        assertEquals("", AppLanguages.normalizeTag("zh-Hans-TW"))
     }
 
     @Test
@@ -169,6 +206,12 @@ class AppLanguagesApi33Test {
             manager!!.applicationLocales = LocaleList.forLanguageTags("fr")
             assertEquals("", AppLanguages.selectedTag(activity))
 
+            manager.applicationLocales = LocaleList.forLanguageTags("zh-CN")
+            assertEquals("zh-Hans", AppLanguages.selectedTag(activity))
+
+            manager.applicationLocales = LocaleList.forLanguageTags("zh-TW")
+            assertEquals("", AppLanguages.selectedTag(activity))
+
             AppLanguages.applySelection(activity, "ru")
             assertEquals("ru", manager.applicationLocales[0]?.toLanguageTag())
             assertEquals("ru", AppLanguages.selectedTag(activity))
@@ -188,6 +231,6 @@ class AppLanguagesApi33Test {
             listOf("System default", "English", "Русский", "한국어", "简体中文", "Español"),
             choices.map { it.label },
         )
-        assertEquals(AppLanguages.supportedTags, AppLanguages.localeConfigTags(app))
+        assertEquals(AppLanguages.supportedTags, localeConfigTags(app))
     }
 }

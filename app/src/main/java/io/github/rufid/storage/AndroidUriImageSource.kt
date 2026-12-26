@@ -49,7 +49,9 @@ data class AndroidUriImageSource(
             var name = uri.lastPathSegment ?: "selected-image"
             var size = -1L
 
-            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val cursor = contentResolver.query(uri, null, null, null, null)
+                ?: return AndroidUriImageSource(uri, name, size)
+            cursor.use {
                 if (cursor.moveToFirst()) {
                     val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
