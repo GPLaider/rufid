@@ -47,11 +47,11 @@ val buildReadback = if (nativeReadback) {
 } else emptyList()
 
 val robolectricSdkCoords = listOf(
-    "org.robolectric:android-all-instrumented:8.1.0-robolectric-4611349-i7",
-    "org.robolectric:android-all-instrumented:11-robolectric-6757853-i7",
-    "org.robolectric:android-all-instrumented:13-robolectric-9030017-i7",
-    "org.robolectric:android-all-instrumented:14-robolectric-10818077-i7",
-    "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+    "org.robolectric:android-all-instrumented:17-robolectric-16653203-i7",
+    "org.robolectric:android-all-instrumented:17-robolectric-16653203-i7",
+    "org.robolectric:android-all-instrumented:17-robolectric-16653203-i7",
+    "org.robolectric:android-all-instrumented:17-robolectric-16653203-i7",
+    "org.robolectric:android-all-instrumented:17-robolectric-16653203-i7",
 )
 val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
 val prepareRobolectricSdks by tasks.registering(Sync::class) {
