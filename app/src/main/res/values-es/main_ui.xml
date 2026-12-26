@@ -5,7 +5,6 @@
     <string name="main_tab_health">SALUD</string>
     <string name="main_tab_recover">RECUPERAR</string>
     <string name="main_header_subtitle">Grabador USB para Android</string>
-    <string name="main_badge_local">Local</string>
     <string name="main_section_status">Estado</string>
     <string name="main_status_ready">Listo.</string>
     <string name="main_panel_usb_target">Destino USB</string>
@@ -112,7 +111,6 @@
     <string name="main_choose_usb_device_title">Elegir dispositivo USB</string>
     <string name="main_action_handling_document">Procesando el documento seleccionado</string>
     <string name="main_no_document_uri">No se devolvió ninguna URI de documento.</string>
-    <string name="main_backup_target_selected_no_usb">Se eligió el destino del respaldo, pero no hay ninguna unidad USB seleccionada.</string>
     <string name="main_action_ui_update">Actualización de la interfaz</string>
     <string name="main_status_select_usb_device_first">Selecciona primero una unidad USB.</string>
     <string name="main_status_select_image_and_device">Selecciona primero una imagen y una unidad USB.</string>
@@ -141,7 +139,6 @@
     <string name="main_dialog_download">Descargar</string>
     <string name="main_dialog_reinitialize">Reinicializar</string>
     <string name="main_dialog_inspect_usb">Inspeccionar USB</string>
-    <string name="main_dialog_use_page_url">Usar URL de la página</string>
     <string name="main_dialog_open_official_page">Abrir página oficial</string>
     <string name="main_dialog_write_layout">Grabar esquema</string>
     <string name="main_dialog_write_freedos">Grabar FreeDOS</string>
@@ -400,7 +397,6 @@
     <string name="main_official_image_page_details">%1$s\n\n%2$s\n\n%3$s</string>
     <string name="main_official_image_copied_with_checksum">%1$s\n\nLa URL directa de la ISO se colocó en el campo URL.\nSuma de comprobación: %2$s\n\n%3$s</string>
     <string name="main_official_image_copied">%1$s\n\nLa URL directa de la ISO se colocó en el campo URL.\n\n%2$s</string>
-    <string name="main_status_official_page_url_selected">Se seleccionó la URL de la página oficial de %1$s.</string>
     <string name="main_status_url_selected_fetching_sha256">URL de %1$s seleccionada; obteniendo SHA-256 oficial…</string>
     <string name="main_status_url_and_sha256_loaded">URL de %1$s y SHA-256 oficial cargados.</string>
     <string name="main_status_iso_url_selected">Se seleccionó la URL del ISO de %1$s.</string>

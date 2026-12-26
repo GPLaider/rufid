@@ -5,7 +5,6 @@
     <string name="main_tab_health">Здоровье</string>
     <string name="main_tab_recover">Сервис</string>
     <string name="main_header_subtitle">Запись USB в Android</string>
-    <string name="main_badge_local">Локально</string>
     <string name="main_section_status">Статус</string>
     <string name="main_status_ready">Готово.</string>
 
@@ -119,7 +118,6 @@
 
     <string name="main_action_handling_document">Обработка выбранного документа</string>
     <string name="main_no_document_uri">Приложение не вернуло URI документа.</string>
-    <string name="main_backup_target_selected_no_usb">Цель резервной копии выбрана, но USB-накопитель не выбран.</string>
     <string name="main_action_ui_update">Обновление интерфейса</string>
     <string name="main_status_select_usb_device_first">Сначала выберите USB-накопитель.</string>
     <string name="main_status_select_image_and_device">Сначала выберите образ и USB-накопитель.</string>
@@ -149,7 +147,6 @@
     <string name="main_dialog_download">Скачать</string>
     <string name="main_dialog_reinitialize">Переинициализировать</string>
     <string name="main_dialog_inspect_usb">Проверить USB</string>
-    <string name="main_dialog_use_page_url">Использовать URL страницы</string>
     <string name="main_dialog_open_official_page">Открыть официальную страницу</string>
     <string name="main_dialog_write_layout">Записать разметку</string>
     <string name="main_dialog_write_freedos">Записать FreeDOS</string>
@@ -428,7 +425,6 @@
     <string name="main_official_image_page_details">%1$s\n\n%2$s\n\n%3$s</string>
     <string name="main_official_image_copied_with_checksum">%1$s\n\nПрямой URL ISO вставлен в поле URL.\nКонтрольная сумма: %2$s\n\n%3$s</string>
     <string name="main_official_image_copied">%1$s\n\nПрямой URL ISO вставлен в поле URL.\n\n%2$s</string>
-    <string name="main_status_official_page_url_selected">%1$s: выбрана ссылка на официальную страницу.</string>
     <string name="main_status_url_selected_fetching_sha256">%1$s: выбрана ссылка, загружается официальная SHA-256…</string>
     <string name="main_status_url_and_sha256_loaded">%1$s: ссылка и официальная SHA-256 загружены.</string>
     <string name="main_status_iso_url_selected">%1$s: выбрана ссылка ISO.</string>

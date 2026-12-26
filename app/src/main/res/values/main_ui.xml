@@ -5,7 +5,6 @@
     <string name="main_tab_health">HEALTH</string>
     <string name="main_tab_recover">RECOVER</string>
     <string name="main_header_subtitle">Android USB writer</string>
-    <string name="main_badge_local">Local</string>
     <string name="main_section_status">Status</string>
     <string name="main_status_ready">Ready.</string>
 
@@ -119,7 +118,6 @@
 
     <string name="main_action_handling_document">Handling selected document</string>
     <string name="main_no_document_uri">No document URI was returned.</string>
-    <string name="main_backup_target_selected_no_usb">Backup target selected, but no USB device is selected.</string>
     <string name="main_action_ui_update">UI update</string>
     <string name="main_status_select_usb_device_first">Select a USB device first.</string>
     <string name="main_status_select_image_and_device">Select both an image and a USB device first.</string>
@@ -149,7 +147,6 @@
     <string name="main_dialog_download">Download</string>
     <string name="main_dialog_reinitialize">Reinitialize</string>
     <string name="main_dialog_inspect_usb">Inspect USB</string>
-    <string name="main_dialog_use_page_url">Use page URL</string>
     <string name="main_dialog_open_official_page">Open official page</string>
     <string name="main_dialog_write_layout">Write layout</string>
     <string name="main_dialog_write_freedos">Write FreeDOS</string>
@@ -428,7 +425,6 @@
     <string name="main_official_image_page_details">%1$s\n\n%2$s\n\n%3$s</string>
     <string name="main_official_image_copied_with_checksum">%1$s\n\nThe direct ISO URL was placed in the URL field.\nChecksum: %2$s\n\n%3$s</string>
     <string name="main_official_image_copied">%1$s\n\nThe direct ISO URL was placed in the URL field.\n\n%2$s</string>
-    <string name="main_status_official_page_url_selected">%1$s official page URL selected.</string>
     <string name="main_status_url_selected_fetching_sha256">%1$s URL selected; fetching official SHA-256…</string>
     <string name="main_status_url_and_sha256_loaded">%1$s URL and official SHA-256 loaded.</string>
     <string name="main_status_iso_url_selected">%1$s ISO URL selected.</string>

@@ -5,7 +5,6 @@
     <string name="main_tab_health">健康</string>
     <string name="main_tab_recover">恢复</string>
     <string name="main_header_subtitle">Android USB 写入工具</string>
-    <string name="main_badge_local">本地</string>
     <string name="main_section_status">状态</string>
     <string name="main_status_ready">就绪。</string>
 
@@ -119,7 +118,6 @@
 
     <string name="main_action_handling_document">正在处理所选文件</string>
     <string name="main_no_document_uri">未返回文档 URI。</string>
-    <string name="main_backup_target_selected_no_usb">已选择备份目标，但未选择 USB 设备。</string>
     <string name="main_action_ui_update">界面更新</string>
     <string name="main_status_select_usb_device_first">请先选择 USB 设备。</string>
     <string name="main_status_select_image_and_device">请先选择镜像和 USB 设备。</string>
@@ -149,7 +147,6 @@
     <string name="main_dialog_download">下载</string>
     <string name="main_dialog_reinitialize">重新初始化</string>
     <string name="main_dialog_inspect_usb">检查 USB</string>
-    <string name="main_dialog_use_page_url">使用页面 URL</string>
     <string name="main_dialog_open_official_page">打开官方页面</string>
     <string name="main_dialog_write_layout">写入分区布局</string>
     <string name="main_dialog_write_freedos">写入 FreeDOS</string>
@@ -428,7 +425,6 @@
     <string name="main_official_image_page_details">%1$s\n\n%2$s\n\n%3$s</string>
     <string name="main_official_image_copied_with_checksum">%1$s\n\nISO 直链已填入 URL 字段。\n校验和：%2$s\n\n%3$s</string>
     <string name="main_official_image_copied">%1$s\n\nISO 直链已填入 URL 字段。\n\n%2$s</string>
-    <string name="main_status_official_page_url_selected">已选择 %1$s 的官方页面 URL。</string>
     <string name="main_status_url_selected_fetching_sha256">已选择 %1$s 的 URL，正在获取官方 SHA-256…</string>
     <string name="main_status_url_and_sha256_loaded">已加载 %1$s 的 URL 和官方 SHA-256。</string>
     <string name="main_status_iso_url_selected">已选择 %1$s 的 ISO URL。</string>
