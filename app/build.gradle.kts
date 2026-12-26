@@ -197,6 +197,36 @@ tasks.register("verifyPayloadStage") {
         check(payloadOut.resolve("assets/payloads/uefi/uefi-ntfs.img").isFile) {
             "Payload packaging is enabled, but the UEFI:NTFS helper image is missing."
         }
+        val requiredLicenseFiles = listOf(
+            "THIRD_PARTY_NOTICES.txt",
+            "uefi-ntfs-LICENSE.txt",
+            "gnu-efi-LICENSE.txt",
+            "gnu-efi-LICENSE-BSD-3-Clause.txt",
+            "gnu-efi-LICENSE-GPL-2.0-or-later.txt",
+            "gnu-efi-LICENSE-GPL-3.0-or-later.txt",
+            "gnu-efi-LICENSE-LGPL-3.0-or-later.txt",
+            "gnu-efi-LICENSE-edk2.txt",
+            "gnu-efi-LICENSE-efilib.txt",
+            "ntfs-3g-COPYING.txt",
+            "ntfs-3g-COPYING.LIB.txt",
+            "wimlib-COPYING.txt",
+            "wimlib-COPYING.GPLv3.txt",
+            "wimlib-COPYING.LGPL.txt",
+            "7-Zip-JBinding-4Android-LICENSE.txt",
+            "7-Zip-JBinding-4Android-7zip-License.txt",
+            "7-Zip-JBinding-4Android-p7zip-COPYING.txt",
+            "p7zip-DOC-License.txt",
+            "p7zip-DOC-copying.txt",
+            "p7zip-Lzham-LICENSE.txt",
+            "FreeDOS-kernel-COPYING.txt",
+            "FreeDOS-FreeCOM-license.txt",
+        )
+        val missingLicenseFiles = requiredLicenseFiles.filterNot { name ->
+            payloadOut.resolve("assets/licenses/$name").isFile
+        }
+        check(missingLicenseFiles.isEmpty()) {
+            "Payload packaging is enabled, but license files are missing: ${missingLicenseFiles.joinToString()}."
+        }
     }
 }
 

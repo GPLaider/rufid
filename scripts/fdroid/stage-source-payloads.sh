@@ -35,6 +35,7 @@ bash ./scripts/payloads/build-uefi-ntfs.sh
 bash ./scripts/payloads/build-wimlib-android.sh
 bash ./scripts/payloads/build-ntfs3g-android.sh
 bash ./scripts/payloads/build-sevenzipjbinding-android.sh
+bash ./scripts/payloads/stage-licenses.sh
 
 cat > payloads/out/FDROID_SOURCE_PAYLOADS.txt <<'EOF'
 F-Droid payload staging:
