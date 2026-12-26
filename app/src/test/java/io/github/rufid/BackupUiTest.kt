@@ -1,6 +1,8 @@
 package io.github.rufid
 
 import android.app.Activity
+import android.content.DialogInterface
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -13,6 +15,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlertDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -69,6 +72,31 @@ class BackupUiTest {
                     .contains(activity.getString(R.string.backup_status_cancelled_clean)),
             )
             assertNull(Shadows.shadowOf(activity).nextStartedActivity)
+        }
+    }
+
+    @Test
+    fun cancelledIsoConfirmationShowsCancelledStatus() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
+            val activity = controller.get()
+            val size = "80 KiB (81920 B)"
+            val ready = activity.getString(R.string.backup_status_iso_ready, "USB drive", size)
+            val cancelled = activity.getString(R.string.backup_status_cancelled_clean)
+
+            activity.showBackupStatus(ready)
+            activity.showIsoExportConfirmationDialog("USB drive", size, "rufid-usb-volume.iso") {}
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            dialog.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(activity.statusTexts().contains(cancelled))
+
+            activity.showBackupStatus(ready)
+            activity.showIsoExportConfirmationDialog("USB drive", size, "rufid-usb-volume.iso") {}
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            ShadowAlertDialog.getLatestAlertDialog().cancel()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(activity.statusTexts().contains(cancelled))
         }
     }
 

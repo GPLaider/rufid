@@ -8,6 +8,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.View.MeasureSpec
+import android.view.ViewGroup.MarginLayoutParams
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -164,18 +166,11 @@ class RufidUiKit(
         }
 
     fun buttonRow(vararg buttons: Button): LinearLayout =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
+        RufidButtonRow(context, buttons, dp(8)).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(8) }
-            buttons.forEachIndexed { index, button ->
-                button.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (index > 0) leftMargin = dp(8)
-                }
-                addView(button)
-            }
         }
 
     fun actionButton(label: String, tone: RufidButtonTone = RufidButtonTone.Secondary, action: () -> Unit): Button =
@@ -188,8 +183,8 @@ class RufidUiKit(
             textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            minHeight = dp(40)
-            minimumHeight = dp(40)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
             setPadding(dp(8), dp(6), dp(8), dp(6))
             applyTone(this, tone)
             setOnClickListener { action() }
@@ -213,5 +208,173 @@ class RufidUiKit(
         }
         button.background = roundedDrawable(fill, stroke, dp(8))
         button.setTextColor(textColor)
+    }
+}
+
+/**
+ * Horizontal button row that keeps equal column widths and equal row heights without baseline
+ * alignment. When [adaptiveGrid] is set and the measured single-line labels do not fit, the row
+ * falls back to [fallbackColumns] columns (for example 2x2 for the four top tabs).
+ */
+class RufidButtonRow(
+    context: Context,
+    buttons: Array<out Button>,
+    private val spacingPx: Int,
+    private val adaptiveGrid: Boolean = false,
+    private val preferredColumns: Int = buttons.size,
+    private val fallbackColumns: Int = 2,
+) : LinearLayout(context) {
+    private var measuredColumns = 1
+    private var measuredColumnWidth = 0
+    private var measuredRowHeights = IntArray(0)
+    private var measuredChildren: Array<View> = emptyArray()
+
+    init {
+        orientation = HORIZONTAL
+        setBaselineAligned(false)
+        buttons.forEach { button ->
+            button.isSingleLine = false
+            button.ellipsize = null
+            button.setHorizontallyScrolling(false)
+            button.gravity = Gravity.CENTER
+            addView(button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+    }
+
+    private fun visibleChildren(): Array<View> {
+        val result = ArrayList<View>(childCount)
+        for (index in 0 until childCount) {
+            val child = getChildAt(index)
+            if (child.visibility != View.GONE) result.add(child)
+        }
+        return result.toTypedArray()
+    }
+
+    private fun naturalWidth(child: View): Int {
+        val button = child as? Button
+        val textWidth = if (button != null) {
+            kotlin.math.ceil(button.paint.measureText(button.text?.toString().orEmpty()).toDouble()).toInt()
+        } else {
+            child.measure(
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            )
+            child.measuredWidth
+        }
+        val lp = child.layoutParams as? MarginLayoutParams
+        return textWidth + buttonPaddingWidth(button) +
+            (lp?.leftMargin ?: 0) + (lp?.rightMargin ?: 0)
+    }
+
+    private fun buttonPaddingWidth(button: Button?): Int {
+        if (button == null) return 0
+        return button.paddingLeft + button.paddingRight
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val children = visibleChildren()
+        val count = children.size
+        measuredChildren = children
+        if (count == 0) {
+            measuredColumns = 1
+            measuredColumnWidth = 0
+            measuredRowHeights = IntArray(0)
+            setMeasuredDimension(
+                View.resolveSize(paddingLeft + paddingRight, widthMeasureSpec),
+                View.resolveSize(paddingTop + paddingBottom, heightMeasureSpec),
+            )
+            return
+        }
+        val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+        val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+        val available = if (widthMode == MeasureSpec.UNSPECIFIED) {
+            Int.MAX_VALUE
+        } else {
+            (widthSize - paddingLeft - paddingRight).coerceAtLeast(0)
+        }
+        val maxNatural = children.maxOf { naturalWidth(it) }
+        fun rowWidthFor(columns: Int): Int =
+            if (columns <= 0) 0 else maxNatural * columns + spacingPx * (columns - 1)
+        val columns = if (adaptiveGrid) {
+            if (widthMode == MeasureSpec.UNSPECIFIED) {
+                preferredColumns.coerceIn(1, count)
+            } else {
+                val preferred = preferredColumns.coerceIn(1, count)
+                val fallback = fallbackColumns.coerceIn(1, count)
+                when {
+                    rowWidthFor(preferred) <= available -> preferred
+                    rowWidthFor(fallback) <= available -> fallback
+                    else -> 1
+                }
+            }
+        } else {
+            count
+        }
+        val columnGaps = spacingPx * (columns - 1)
+        val columnWidth = if (widthMode == MeasureSpec.UNSPECIFIED) {
+            maxNatural
+        } else {
+            ((available - columnGaps) / columns).coerceAtLeast(0)
+        }
+        val rows = (count + columns - 1) / columns
+        val rowHeights = IntArray(rows)
+        val widthSpec = MeasureSpec.makeMeasureSpec(columnWidth, MeasureSpec.EXACTLY)
+        val heightUnspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        for (index in 0 until count) {
+            val child = children[index]
+            val row = index / columns
+            child.measure(widthSpec, heightUnspecified)
+            val lp = child.layoutParams as? MarginLayoutParams
+            val childHeight = child.measuredHeight + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
+            if (childHeight > rowHeights[row]) rowHeights[row] = childHeight
+        }
+        for (index in 0 until count) {
+            val child = children[index]
+            val row = index / columns
+            val lp = child.layoutParams as? MarginLayoutParams
+            val exactHeight = (rowHeights[row] - (lp?.topMargin ?: 0) - (lp?.bottomMargin ?: 0))
+                .coerceAtLeast(0)
+            child.measure(widthSpec, MeasureSpec.makeMeasureSpec(exactHeight, MeasureSpec.EXACTLY))
+        }
+        measuredColumns = columns
+        measuredColumnWidth = columnWidth
+        measuredRowHeights = rowHeights
+        val totalHeight = paddingTop + paddingBottom +
+            rowHeights.sum() + spacingPx * (rows - 1)
+        val desiredWidth = if (widthMode == MeasureSpec.UNSPECIFIED) {
+            columnWidth * columns + columnGaps
+        } else {
+            widthSize
+        }
+        setMeasuredDimension(
+            View.resolveSize(desiredWidth, widthMeasureSpec),
+            View.resolveSize(totalHeight, heightMeasureSpec),
+        )
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val children = measuredChildren
+        if (children.isEmpty() || measuredColumns < 1) return
+        val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        var childTop = paddingTop
+        measuredRowHeights.forEachIndexed { row, rowHeight ->
+            for (column in 0 until measuredColumns) {
+                val index = row * measuredColumns + column
+                if (index >= children.size) break
+                val child = children[index]
+                val lp = child.layoutParams as? MarginLayoutParams
+                val slot = if (rtl) measuredColumns - 1 - column else column
+                val childLeft = paddingLeft + slot * (measuredColumnWidth + spacingPx) +
+                    (lp?.leftMargin ?: 0)
+                val childTopOffset = childTop + (lp?.topMargin ?: 0)
+                child.layout(
+                    childLeft,
+                    childTopOffset,
+                    childLeft + child.measuredWidth,
+                    childTopOffset + child.measuredHeight,
+                )
+            }
+            childTop += rowHeight + spacingPx
+        }
     }
 }

@@ -7,6 +7,7 @@ import io.github.rufid.core.SeekableBlockDevice
 import io.github.rufid.usb.UsbTarget
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -82,10 +83,26 @@ class BackupWorkflowTest {
 
     @Test
     fun rawAndGzipUseFullDeviceLengthAndRejectChangedCapacity() {
-        val device = FakeDevice(ByteArray(24 * 512) { (it % 89).toByte() }, blockSize = 512)
+        val data = ByteArray(24 * 512) { (it % 89).toByte() }
+        val device = FakeDevice(data, blockSize = 512)
         for (format in listOf(BackupFormat.Raw, BackupFormat.Gzip)) {
             val request = BackupRequest(format = format, identity = identity, capacityBytes = device.sizeBytes)
-            assertEquals(device.sizeBytes, BackupExporter.verifiedByteCount(request, device))
+            val byteCount = BackupExporter.verifiedByteCount(request, device)
+            assertEquals(device.sizeBytes, byteCount)
+
+            val output = ByteArrayOutputStream()
+            BlockDeviceBackup(device, bufferSize = 8192).backup(
+                output = output,
+                byteCount = byteCount,
+                compressGzip = format.compressGzip,
+                cancellationToken = CancellationToken.None,
+            ) {}
+            val copied = if (format.compressGzip) {
+                GZIPInputStream(output.toByteArray().inputStream()).use { it.readBytes() }
+            } else {
+                output.toByteArray()
+            }
+            assertTrue(copied.contentEquals(data))
         }
 
         val stale = BackupRequest(

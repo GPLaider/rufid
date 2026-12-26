@@ -97,6 +97,7 @@ import io.github.rufid.usb.selectTarget
 import io.github.rufid.ui.BrowseAndRecoverController
 import io.github.rufid.ui.FormatAndTestController
 import io.github.rufid.ui.HealthAndRescueController
+import io.github.rufid.ui.RufidButtonRow
 import io.github.rufid.ui.RufidHostCallbacks
 import io.github.rufid.ui.RufidPalette
 import io.github.rufid.ui.RufidTab
@@ -214,7 +215,9 @@ class MainActivity : Activity() {
     private var imageWriteMode: IsoWriteMode = IsoWriteMode.RawImage
     @Volatile
     private var currentOperation: CancellationToken? = null
+    private var activityStarted = false
 
+    private lateinit var languageButton: Button
     private lateinit var tabWriteButton: Button
     private lateinit var cancelButton: Button
     private lateinit var tabFormatButton: Button
@@ -272,6 +275,10 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguages.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = uiPalette()
@@ -280,6 +287,16 @@ class MainActivity : Activity() {
         registerUsbReceiver()
         setContentView(buildUi())
         refreshDevices()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        activityStarted = true
+    }
+
+    override fun onStop() {
+        activityStarted = false
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -374,7 +391,13 @@ class MainActivity : Activity() {
         tabFormatButton = actionButton(getString(R.string.main_tab_format), ButtonTone.Secondary) { switchTab(RufidTab.Format) }
         tabHealthButton = actionButton(getString(R.string.main_tab_health), ButtonTone.Secondary) { switchTab(RufidTab.Health) }
         tabRecoverButton = actionButton(getString(R.string.main_tab_recover), ButtonTone.Secondary) { switchTab(RufidTab.Recover) }
-        content.addView(buttonRow(tabWriteButton, tabFormatButton, tabHealthButton, tabRecoverButton).apply {
+        content.addView(buttonRow(
+            tabWriteButton,
+            tabFormatButton,
+            tabHealthButton,
+            tabRecoverButton,
+            adaptiveGrid = true,
+        ).apply {
             (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(10)
         })
 
@@ -705,17 +728,62 @@ class MainActivity : Activity() {
                 })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-            addView(TextView(this@MainActivity).apply {
-                text = getString(R.string.main_badge_local)
+            languageButton = Button(this@MainActivity).apply {
+                text = getString(R.string.language_button)
+                contentDescription = getString(R.string.language_button)
+                isAllCaps = false
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(if (ui.isDark) ui.primary else ui.success)
                 gravity = Gravity.CENTER
                 background = roundedDrawable(ui.primarySoft, ui.primary, dp(8))
                 setPadding(dp(10), dp(6), dp(10), dp(6))
+                minWidth = dp(48)
+                minimumWidth = dp(48)
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                isSingleLine = false
+                setHorizontallyScrolling(false)
                 includeFontPadding = false
+                setOnClickListener { openLanguageDialog() }
+            }
+            addView(languageButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                leftMargin = dp(8)
             })
         }
+
+    private fun openLanguageDialog() {
+        if (!canChangeLanguage()) {
+            setStatus(getString(R.string.language_switch_blocked))
+            return
+        }
+        val choices = AppLanguages.choices(this)
+        val current = AppLanguages.selectedTag(this)
+        val checked = choices.indexOfFirst { it.tag == current }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.language_dialog_title)
+            .setSingleChoiceItems(choices.map { it.label }.toTypedArray(), checked) { dialog, which ->
+                dialog.dismiss()
+                applyLanguageChoice(choices[which].tag)
+            }
+            .setNegativeButton(R.string.main_dialog_cancel, null)
+            .show()
+    }
+
+    private fun applyLanguageChoice(tag: String) {
+        if (!canChangeLanguage()) {
+            setStatus(getString(R.string.language_switch_blocked))
+            return
+        }
+        if (tag == AppLanguages.selectedTag(this)) return
+        AppLanguages.applySelection(this, tag)
+    }
+
+    private fun canChangeLanguage(): Boolean =
+        currentOperation == null && pendingBackup == null
 
     private fun statusPanel(): View =
         LinearLayout(this).apply {
@@ -775,30 +843,23 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(5), dp(10), dp(5))
         }
 
-    private fun buttonRow(vararg buttons: Button): View =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            buttons.forEachIndexed { index, button ->
-                addView(button, LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f,
-                ).apply {
-                    if (index > 0) leftMargin = dp(8)
-                })
-            }
-        }.also { it.layoutParams = spacedParams(top = dp(8)) }
+    private fun buttonRow(vararg buttons: Button, adaptiveGrid: Boolean = false): View =
+        RufidButtonRow(this, buttons, dp(8), adaptiveGrid = adaptiveGrid).also {
+            it.layoutParams = spacedParams(top = dp(8))
+        }
 
     private fun actionButton(label: String, tone: ButtonTone = ButtonTone.Secondary, action: () -> Unit): Button =
         Button(this).apply {
             text = label
             gravity = Gravity.CENTER
             isAllCaps = false
+            setSingleLine(false)
+            ellipsize = null
+            setHorizontallyScrolling(false)
             textSize = 12f
-            minHeight = dp(40)
-            minimumHeight = dp(40)
-            maxLines = 2
-            setPadding(dp(8), 0, dp(8), 0)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             applyButtonStyle(this, tone)
             setOnClickListener { safeAction(label, action) }
             layoutParams = spacedParams(top = dp(8))
@@ -818,6 +879,7 @@ class MainActivity : Activity() {
             })
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
+                setBaselineAligned(false)
                 gravity = Gravity.CENTER_VERTICAL
                 addView(value, LinearLayout.LayoutParams(
                     0,
@@ -1145,7 +1207,6 @@ class MainActivity : Activity() {
             showBackupStatus(getString(R.string.backup_error_usb_changed, device.label))
             return
         }
-        pendingBackup = null
         val title = getString(
             if (format == BackupFormat.IsoVolume) R.string.backup_title_checking_iso
             else R.string.backup_title_checking_usb,
@@ -1237,15 +1298,12 @@ class MainActivity : Activity() {
         val size = getString(R.string.backup_size_with_bytes, ByteFormatter.format(exportBytes), exportBytes)
         val fileName = BackupFormat.IsoVolume.suggestedFileName
         showBackupStatus(getString(R.string.backup_status_iso_ready, identity.label, size))
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.backup_iso_confirm_title))
-            .setMessage(getString(R.string.backup_iso_confirm_message, device.description(), size, fileName))
-            .setNegativeButton(getString(R.string.main_dialog_cancel)) { _, _ ->
-                if (!isFinishing && !isDestroyed) {
-                    showBackupStatus(getString(R.string.backup_status_cancelled_clean))
-                }
-            }
-            .setPositiveButton(getString(R.string.backup_action_choose_iso)) { _, _ ->
+        if (!activityStarted) return
+        showIsoExportConfirmationDialog(
+            deviceDescription = device.description(),
+            size = size,
+            fileName = fileName,
+            onConfirm = {
                 if (!isFinishing && !isDestroyed) {
                     if (!backupIdentityStillValid(device, identity)) {
                         showBackupStatus(getString(R.string.backup_error_usb_changed, identity.label))
@@ -1261,18 +1319,35 @@ class MainActivity : Activity() {
                         )
                     }
                 }
-            }
-            .setOnCancelListener {
-                if (!isFinishing && !isDestroyed) {
-                    showBackupStatus(getString(R.string.backup_status_cancelled_clean))
-                }
-            }
+            },
+        )
+    }
+
+    internal fun showIsoExportConfirmationDialog(
+        deviceDescription: String,
+        size: String,
+        fileName: String,
+        onConfirm: () -> Unit,
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.backup_iso_confirm_title))
+            .setMessage(getString(R.string.backup_iso_confirm_message, deviceDescription, size, fileName))
+            .setNegativeButton(getString(R.string.main_dialog_cancel)) { _, _ -> cancelIsoExport() }
+            .setPositiveButton(getString(R.string.backup_action_choose_iso)) { _, _ -> onConfirm() }
+            .setOnCancelListener { cancelIsoExport() }
             .show()
+    }
+
+    private fun cancelIsoExport() {
+        if (!isFinishing && !isDestroyed) {
+            showBackupStatus(getString(R.string.backup_status_cancelled_clean))
+        }
     }
 
     private fun showIsoUnsupported(device: UsbMassStorageDevice) {
         if (isFinishing || isDestroyed) return
         showBackupStatus(getString(R.string.backup_status_iso_unsupported, device.label))
+        if (!activityStarted) return
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.backup_iso_unsupported_title))
             .setMessage(getString(R.string.backup_iso_unsupported_message, device.description()))
@@ -1418,6 +1493,8 @@ class MainActivity : Activity() {
                 throw error
             } catch (error: IllegalArgumentException) {
                 if (failure == null) failure = error
+            } catch (error: UnsupportedOperationException) {
+                if (failure == null) failure = error
             } catch (error: FileNotFoundException) {
                 if (failure == null) failure = error
             }
@@ -1502,7 +1579,7 @@ class MainActivity : Activity() {
         return queried?.takeIf { it.isNotBlank() } ?: fallback
     }
 
-    private fun showBackupStatus(message: String) {
+    internal fun showBackupStatus(message: String) {
         if (isFinishing || isDestroyed) return
         setStatus(message)
         revealBackupStatus()

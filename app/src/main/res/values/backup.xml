@@ -9,20 +9,20 @@
     <string name="backup_status_iso_ready">ISO volume on %1$s is ready: %2$s. Choose where to save it.</string>
     <string name="backup_error_check_failed">Could not check %1$s: %2$s</string>
     <string name="backup_error_usb_changed">The drive %1$s or its USB permission changed. Select the drive again and retry. If you already chose a file, Android may have left an empty file.</string>
-    <string name="backup_error_source_changed">USB source on %1$s changed before writing. Nothing was saved. If you already chose a file, Android may have left an empty file.</string>
+    <string name="backup_error_source_changed">USB source on %1$s changed before writing. No data was written. If you already chose a file, Android may have left an empty file.</string>
     <string name="backup_iso_confirm_title">Extract ISO volume?</string>
-    <string name="backup_iso_confirm_message">%1$s\n\nExport size: %2$s\nFile: %3$s\n\nOnly a supported ISO 9660 volume at offset 0 is exported. Other formats are not converted. Padding, partitions, and trailing bytes outside the volume are omitted, so the .iso may differ from the full drive contents. It may not boot.\n\nTo back up every byte, choose Raw image (.img) or Compressed gzip image (.img.gz).</string>
+    <string name="backup_iso_confirm_message">%1$s\n\nExport size: %2$s\nFile: %3$s\n\nOnly a supported ISO 9660 volume at offset 0 is exported. Other formats are not converted. Padding, partitions, and trailing bytes outside the volume are omitted, so the .iso may differ from the original ISO. Bootability is not guaranteed.\n\nFor a full backup of every byte, choose Raw image (.img) or Compressed gzip image (.img.gz).</string>
     <string name="backup_action_choose_iso">Choose location</string>
-    <string name="backup_iso_unsupported_title">ISO volume unavailable</string>
+    <string name="backup_iso_unsupported_title">ISO volume not available</string>
     <string name="backup_iso_unsupported_message">%1$s\n\nNo supported ISO 9660 volume was found at offset 0. Nothing was saved.\n\nTo back up the whole USB drive, choose Raw image (.img) or Compressed gzip image (.img.gz).</string>
     <string name="backup_status_iso_unsupported">No supported ISO 9660 volume on %1$s. Nothing was saved.</string>
     <string name="backup_status_cancelled_clean">Backup cancelled. Nothing was saved.</string>
     <string name="backup_status_cancelled_incomplete">Backup cancelled. %1$s may be incomplete.</string>
-    <string name="backup_status_picker_expired">Backup request expired. No data was written. Android may have left an empty file at the chosen location. Choose a backup format again.</string>
+    <string name="backup_status_picker_expired">Backup request expired. No data was written. The Android file picker may have left an empty file. Choose a backup format again.</string>
     <string name="backup_status_no_document">No file was chosen. Nothing was saved.</string>
     <string name="backup_status_backup_saved">Backup of %1$s saved to %2$s.</string>
     <string name="backup_status_iso_saved">ISO volume from %1$s saved to %2$s. Size: %3$s.</string>
     <string name="backup_error_failed_incomplete">Backup of %1$s failed: %2$s. %3$s may be empty or incomplete.</string>
-    <string name="backup_error_failed_no_write">Backup of %1$s failed: %2$s. Nothing was saved. The file picker may have left an empty file.</string>
+    <string name="backup_error_failed_no_write">Backup of %1$s failed: %2$s. No data was written. The Android file picker may have left an empty file.</string>
     <string name="backup_error_picker_failed">Could not open the file picker for %1$s: %2$s. Nothing was saved.</string>
 </resources>

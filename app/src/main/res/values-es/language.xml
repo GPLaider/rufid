@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_button">Idioma</string>
+    <string name="language_dialog_title">Idioma de la app</string>
+    <string name="language_system_default">Predeterminado del sistema</string>
+    <string name="language_switch_blocked">Termina o cancela la operación actual antes de cambiar el idioma.</string>
+</resources>
