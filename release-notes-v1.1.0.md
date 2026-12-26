@@ -14,7 +14,7 @@ An incomplete read stops the export. Cancelling or interrupting a save can leave
 
 ## Official ISO picker
 
-Only Ubuntu Desktop and Linux Mint Cinnamon use direct download links with SHA-256 lookup. Other entries open the publisher's page in the browser, and the page itself is not sent to the USB drive. Direct URL streaming refuses partial HTTP responses as well as HTML responses. SHA-256 compares the downloaded stream after writing to the USB drive.
+Only Ubuntu Desktop and Linux Mint Cinnamon use direct download links with SHA-256 lookup. Other entries open the publisher's page in the browser, and the page itself is not sent to the USB drive. Direct URL streaming refuses partial HTTP responses, HTML MIME types, and common HTML document prefixes. When a SHA-256 checksum is supplied, Rufid compares the downloaded bytes only after writing them to the USB drive. A mismatch is reported after the write and does not undo or roll back written data.
 
 ## WIM and NTFS
 

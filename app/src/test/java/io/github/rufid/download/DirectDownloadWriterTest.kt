@@ -1,9 +1,12 @@
 package io.github.rufid.download
 
+import io.github.rufid.core.CancellationToken
+import io.github.rufid.core.OperationCancelledException
 import io.github.rufid.core.Progress
 import io.github.rufid.core.SeekableBlockDevice
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -110,6 +113,50 @@ class DirectDownloadWriterTest {
         assertFalse(DirectDownloadWriter.looksLikeHtml("binary\u0000<ht".toByteArray()))
         assertFalse(DirectDownloadWriter.looksLikeHtml(ByteArray(0)))
         assertFalse(DirectDownloadWriter.looksLikeHtml("<htmlx>".toByteArray()))
+    }
+
+    @Test
+    fun detectsOnlyClosedCommentPrefixedHtmlTags() {
+        assertTrue(DirectDownloadWriter.looksLikeHtml("<!-- note --><html>".toByteArray()))
+        assertTrue(DirectDownloadWriter.looksLikeHtml("\uFEFF \t<!-- a --><!-- b -->\r\n<!doctype html>".toByteArray()))
+        assertFalse(DirectDownloadWriter.looksLikeHtml("<!-- <html> -->".toByteArray()))
+        assertFalse(DirectDownloadWriter.looksLikeHtml("<!-- note -->".toByteArray()))
+        assertFalse(DirectDownloadWriter.looksLikeHtml("<!-- unclosed <html>".toByteArray()))
+        assertFalse(DirectDownloadWriter.looksLikeHtml("<!-- note -->binary<ht".toByteArray()))
+        assertFalse(DirectDownloadWriter.looksLikeHtml("<!-- \u0000\u0001 -->".toByteArray()))
+        val truncated = ("<!--" + "a".repeat(600) + "--><html>").toByteArray().copyOf(512)
+        assertFalse(DirectDownloadWriter.looksLikeHtml(truncated))
+    }
+
+    @Test
+    fun cancellationAfterShortPrefixChunkPreventsSecondRead() {
+        val token = CancellationToken.active()
+        var reads = 0
+        var resets = 0
+        val stream = object : InputStream() {
+            override fun read(): Int = throw IOException("unexpected single-byte read")
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                reads++
+                buffer[offset] = 0x00
+                token.cancel()
+                return 1
+            }
+
+            override fun mark(readlimit: Int) = Unit
+
+            override fun reset() {
+                resets++
+            }
+
+            override fun markSupported(): Boolean = true
+        }
+
+        assertThrows(OperationCancelledException::class.java) {
+            DirectDownloadWriter.peek(stream, token)
+        }
+        assertEquals(1, reads)
+        assertEquals(1, resets)
     }
 
     @Test

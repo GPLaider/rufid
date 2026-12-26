@@ -35,7 +35,7 @@ class DirectDownloadWriter(
 
             connection.getInputStream().use { raw ->
                 val input = BufferedInputStream(raw, INPUT_BUFFER_SIZE)
-                val probe = peek(input)
+                val probe = peek(input, cancellationToken)
                 if (looksLikeHtml(probe)) {
                     throw HtmlLandingPageException("URL returned an HTML page, not an image.")
                 }
@@ -74,6 +74,7 @@ class DirectDownloadWriter(
         private val SHA256_HEX = Regex("[0-9a-fA-F]{64}")
         private const val DOCTYPE_PREFIX = "<!doctype html"
         private const val HTML_PREFIX = "<html"
+        private const val COMMENT_PREFIX = "<!--"
 
         fun normalizeSha256(value: String?): String? {
             val trimmed = value?.trim()?.filterNot { it == ' ' || it == ':' }.orEmpty()
@@ -98,7 +99,12 @@ class DirectDownloadWriter(
             ) {
                 start = 3
             }
-            while (start < bytes.size && isAsciiWhitespace(bytes[start])) start++
+            start = skipAsciiWhitespace(bytes, start)
+            while (matchesPrefix(bytes, start, COMMENT_PREFIX)) {
+                val commentEnd = findCommentEnd(bytes, start + COMMENT_PREFIX.length)
+                if (commentEnd < 0) return false
+                start = skipAsciiWhitespace(bytes, commentEnd)
+            }
             if (matchesPrefix(bytes, start, DOCTYPE_PREFIX)) {
                 val next = start + DOCTYPE_PREFIX.length
                 return next == bytes.size || isTagBoundary(bytes[next])
@@ -110,17 +116,41 @@ class DirectDownloadWriter(
             return false
         }
 
-        private fun peek(input: InputStream): ByteArray {
+        internal fun peek(input: InputStream, cancellationToken: CancellationToken): ByteArray {
             input.mark(PROBE_LIMIT)
             val buffer = ByteArray(PROBE_LIMIT)
             var total = 0
-            while (total < PROBE_LIMIT) {
-                val count = input.read(buffer, total, PROBE_LIMIT - total)
-                if (count <= 0) break
-                total += count
+            try {
+                while (total < PROBE_LIMIT) {
+                    cancellationToken.throwIfCancelled()
+                    val count = input.read(buffer, total, PROBE_LIMIT - total)
+                    cancellationToken.throwIfCancelled()
+                    if (count <= 0) break
+                    total += count
+                }
+            } finally {
+                input.reset()
             }
-            input.reset()
             return if (total == buffer.size) buffer else buffer.copyOf(total)
+        }
+
+        private fun skipAsciiWhitespace(bytes: ByteArray, start: Int): Int {
+            var index = start
+            while (index < bytes.size && isAsciiWhitespace(bytes[index])) index++
+            return index
+        }
+
+        private fun findCommentEnd(bytes: ByteArray, from: Int): Int {
+            val dash = '-'.code.toByte()
+            val end = '>'.code.toByte()
+            var index = from
+            while (index + 2 < bytes.size) {
+                if (bytes[index] == dash && bytes[index + 1] == dash && bytes[index + 2] == end) {
+                    return index + 3
+                }
+                index++
+            }
+            return -1
         }
 
         private fun isAsciiWhitespace(value: Byte): Boolean {
