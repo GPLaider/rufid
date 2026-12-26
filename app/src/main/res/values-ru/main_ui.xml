@@ -3,7 +3,7 @@
     <string name="main_tab_write">Запись</string>
     <string name="main_tab_format">Формат</string>
     <string name="main_tab_health">Здоровье</string>
-    <string name="main_tab_recover">Восстановление</string>
+    <string name="main_tab_recover">Сервис</string>
     <string name="main_header_subtitle">Запись USB в Android</string>
     <string name="main_badge_local">Локально</string>
     <string name="main_section_status">Статус</string>
@@ -48,14 +48,14 @@
 
     <string name="main_raw_picker_content_description">Режим передачи RAW по USB</string>
     <string name="main_raw_option_adaptive">Адаптивный</string>
-    <string name="main_raw_option_peak_256_kib">Пик 256 KiB</string>
-    <string name="main_raw_option_peak_1_mib">Пик 1 MiB</string>
+    <string name="main_raw_option_peak_256_kib">Максимум 256 KiB</string>
+    <string name="main_raw_option_peak_1_mib">Максимум 1 MiB</string>
     <string name="main_raw_option_1_mib_usb_8_mib_reads">USB 1 MiB · чтение 8 MiB</string>
     <string name="main_raw_option_256_kib_usb_8_mib_reads">USB 256 KiB · чтение 8 MiB</string>
     <string name="main_raw_option_1_mib_usb_8_mib_writes">USB 1 MiB · запись 8 MiB</string>
     <string name="main_raw_option_256_kib_usb_8_mib_writes">USB 256 KiB · запись 8 MiB</string>
     <string name="main_raw_option_direct_8_mib_writes_24_mib_reads">Direct · запись 8 MiB · чтение 24 MiB</string>
-    <string name="main_raw_note_default">Каждый пакет считывается обратно. Пиковые режимы экспериментальные. Используйте запасной накопитель.</string>
+    <string name="main_raw_note_default">Каждый пакет считывается обратно. Режимы «Максимум» экспериментальные. Используйте запасной накопитель.</string>
     <string name="main_verify_again_after_write">Повторно сверять с источником после записи</string>
     <string name="main_raw_note_direct">Экспериментальный режим. Обе проверки включены. Используйте запасной накопитель и несжатый RAW не меньше 24 MiB. Записывается до 8 MiB, затем они проверяются. Сначала попробуйте ТЕСТ ЧТЕНИЯ → Сравнить → Direct.</string>
     <string name="main_raw_note_large_writes">Экспериментальная запись по 8 MiB. Обе проверки включены. Используйте запасной накопитель и RAW известного размера не меньше 8 MiB. Записывается до 8 MiB, затем они проверяются. Сначала попробуйте ТЕСТ ЧТЕНИЯ → Сравнить.</string>
@@ -63,7 +63,7 @@
 
     <string name="main_windows_customizations_title">Настройки установки Windows (autounattend.xml)</string>
     <string name="main_windows_bypass_hardware_checks">Обойти проверки TPM / Secure Boot / RAM / CPU</string>
-    <string name="main_windows_bypass_online_account">Обойти онлайн-учётную запись Microsoft (BypassNRO)</string>
+    <string name="main_windows_bypass_online_account">Обойти требование онлайн-учётной записи Microsoft (BypassNRO)</string>
     <string name="main_windows_disable_bitlocker">Отключить автоматическое шифрование BitLocker</string>
     <string name="main_windows_skip_oobe_privacy">Пропустить вопросы приватности OOBE</string>
 
@@ -82,13 +82,13 @@
     <string name="main_mode_256_kib_usb_8_mib_writes">USB 256 KiB · запись 8 MiB</string>
     <string name="main_mode_adaptive">Адаптивный</string>
     <string name="main_mode_1_mib_usb_8_mib_reads">USB 1 MiB · чтение 8 MiB</string>
-    <string name="main_mode_peak_1_mib">Пик 1 MiB</string>
+    <string name="main_mode_peak_1_mib">Максимум 1 MiB</string>
     <string name="main_mode_256_kib_usb_8_mib_reads">USB 256 KiB · чтение 8 MiB</string>
-    <string name="main_mode_peak_kib">Пик %1$d KiB</string>
+    <string name="main_mode_peak_kib">Максимум %1$d KiB</string>
 
-    <string name="main_boot_selection_disk_iso">Выбор загрузки: образ диска или ISO.</string>
-    <string name="main_boot_selection_url">Выбор загрузки: прямой URL загрузки.</string>
-    <string name="main_boot_selection_freedos">Выбор загрузки: встроенный загрузочный образ FreeDOS.</string>
+    <string name="main_boot_selection_disk_iso">Загрузка: образ диска или ISO.</string>
+    <string name="main_boot_selection_url">Загрузка: прямой URL для скачивания.</string>
+    <string name="main_boot_selection_freedos">Загрузка: встроенный загрузочный образ FreeDOS.</string>
     <string name="main_enter_direct_image_url">Введите ниже прямой URL образа.</string>
     <string name="main_freedos_packaged_image">Встроенный образ FreeDOS из исходников\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">Загрузочный образ FreeDOS не входит в этот APK.</string>
@@ -97,7 +97,7 @@
     <string name="main_image_kind_raw">Образ RAW</string>
     <string name="main_image_kind_iso">Образ ISO</string>
     <string name="main_image_kind_dmg">Образ DMG</string>
-    <string name="main_image_kind_windows_candidate">ISO Windows (кандидат)</string>
+    <string name="main_image_kind_windows_candidate">Кандидат на ISO Windows</string>
     <string name="main_image_kind_raspberry_pi">Образ Raspberry Pi</string>
     <string name="main_image_kind_archive">Архив</string>
     <string name="main_image_kind_unknown">Неизвестно</string>
@@ -113,7 +113,7 @@
     <string name="main_status_choose_usb_target">Выберите USB-накопитель перед проверкой.</string>
     <string name="main_status_selected_device">Выбран %1$s.</string>
     <string name="main_status_usb_connection_changed_choose_again">Подключение USB изменилось. Выберите накопитель снова.</string>
-    <string name="main_error_usb_connection_changed_scan">Подключение USB изменилось. Просканируйте и подтвердите накопитель снова.</string>
+    <string name="main_error_usb_connection_changed_scan">Подключение USB изменилось. Запустите поиск и снова подтвердите накопитель.</string>
     <string name="main_error_usb_permission_expired">Срок действия доступа к USB истёк</string>
     <string name="main_choose_usb_device_title">Выберите USB-накопитель</string>
 
@@ -164,18 +164,18 @@
     <string name="main_progress_backup">Резервная копия: %1$d%% (%2$s)</string>
 
     <string name="main_write_confirm_title">Стереть данные и записать USB?</string>
-    <string name="main_write_confirm_overwrite">Содержимое %1$s будет перезаписано\nисточником %2$s.</string>
+    <string name="main_write_confirm_overwrite">Это перезапишет %1$s\nсодержимым %2$s.</string>
     <string name="main_write_confirm_mode">Режим · %1$s</string>
     <string name="main_write_confirm_raw_large">Несжатый образ RAW известного размера перезапишет накопитель с сектора 0.</string>
     <string name="main_write_confirm_raw_default">Образ перезапишет накопитель с сектора 0. Входной gzip сначала распаковывается.</string>
-    <string name="main_write_confirm_windows_fat32">Файлы Windows будут распакованы в установочный накопитель FAT32 UEFI. Большие install.wim будут разделены.</string>
+    <string name="main_write_confirm_windows_fat32">Файлы Windows будут извлечены на установочный накопитель FAT32 для UEFI. Большие install.wim будут разделены.</string>
     <string name="main_write_confirm_ntfs_mbr">Файлы Windows остаются без разделения на томе NTFS с вспомогательным загрузчиком UEFI:NTFS в MBR.</string>
     <string name="main_write_confirm_ntfs_gpt">Файлы Windows остаются без разделения на томе NTFS с вспомогательным загрузчиком UEFI:NTFS в GPT.</string>
     <string name="main_write_confirm_large_lba_warning">За пределами 2³² секторов Rufid проверяет перенаправление записи на более ранние сектора. Если адреса неразличимы, запись может остановиться с частичным образом. Перенаправленные записи могут повредить данные до обнаружения.</string>
     <string name="main_secure_boot_not_verified_pc">Совместимость с Secure Boot не проверена на реальном ПК.</string>
-    <string name="main_write_confirm_experimental_direct">Экспериментальный режим. Используйте только запасной накопитель. Запросы USB достигают 4 MiB на запись и 2 MiB на чтение. Каждая запись 8 MiB синхронизируется и проверяется. При сбое накопителя до 8 MiB могут остаться неподтверждёнными. Второй полный проход читает до 24 MiB за команду. Тест чтения не доказывает поддержку записи. Direct может дополнительно прочитать до 16 MiB из локального файла и проверить один лишний сектор USB. Это не гарантирует реальную ёмкость.</string>
+    <string name="main_write_confirm_experimental_direct">Экспериментальный режим. Используйте только запасной накопитель. Запросы USB достигают 4 MiB на передачу и 2 MiB на приём. Каждая запись 8 MiB синхронизируется и проверяется. При сбое накопителя до 8 MiB могут остаться неподтверждёнными. Второй полный проход читает до 24 MiB за команду. Тест чтения не доказывает поддержку записи. Direct может дополнительно прочитать до 16 MiB из локального файла и проверить один дополнительный сектор USB. Это не гарантирует реальную ёмкость.</string>
     <string name="main_write_confirm_experimental_large_writes">Экспериментальная запись по 8 MiB. Используйте только запасной накопитель. Каждый пакет синхронизируется и сравнивается, затем весь образ проверяется заново. Записывается до 8 MiB, затем они проверяются. Сбой может повредить накопитель. Тест чтения не доказывает поддержку записи.</string>
-    <string name="main_write_confirm_experimental_extended">Экспериментальный режим. Используйте запасной накопитель. Каждая запись 2 MiB синхронизируется и сравнивается. Второй полный проход использует до 8 MiB на одно ЧТЕНИЕ для больших образов RAW. Несовместимый накопитель может отключиться или остаться частично записанным.</string>
+    <string name="main_write_confirm_experimental_extended">Экспериментальный режим. Используйте запасной накопитель. Каждая запись 2 MiB синхронизируется и сравнивается. Второй полный проход использует до 8 MiB на одну операцию чтения для больших образов RAW. Несовместимый накопитель может отключиться или остаться частично записанным.</string>
     <string name="main_write_confirm_experimental_peak">Экспериментальные запросы USB по %1$d KiB и команды SCSI по 2 MiB. Используйте только запасной накопитель. При сбое может остаться частичный образ.</string>
     <string name="main_action_write_image">Записать выбранный образ на USB</string>
 
@@ -198,23 +198,23 @@
     <string name="main_phase_comparing_sparse">Сравнение разреженных данных</string>
     <string name="main_phase_finished">Готово</string>
     <string name="main_status_windows_fat32_finished">Запись Windows FAT32 и структурная проверка для %1$s завершены.</string>
-    <string name="main_status_windows_ntfs_mbr_finished">Запись Windows NTFS MBR и проверка разреженных данных обратным чтением для %1$s завершены. Совместимость с Secure Boot не проверена на реальном ПК.</string>
-    <string name="main_status_windows_ntfs_gpt_finished">Запись Windows NTFS GPT и проверка разреженных данных обратным чтением для %1$s завершены. Совместимость с Secure Boot не проверена на реальном ПК.</string>
+    <string name="main_status_windows_ntfs_mbr_finished">Запись Windows NTFS MBR и контрольное чтение разреженных данных для %1$s завершены. Совместимость с Secure Boot не проверена на реальном ПК.</string>
+    <string name="main_status_windows_ntfs_gpt_finished">Запись Windows NTFS GPT и контрольное чтение разреженных данных для %1$s завершены. Совместимость с Secure Boot не проверена на реальном ПК.</string>
 
     <string name="main_outcome_interrupted">Прервано</string>
     <string name="main_stage_writing">Запись</string>
     <string name="main_stage_second_verification">Повторная проверка</string>
     <string name="main_progress_percent">%1$d%%</string>
-    <string name="main_progress_raw_write">%1$s · %2$s %3$s\n%4$s с учётом обратного чтения</string>
-    <string name="main_outcome_passed_full">Пройдено · обратное чтение и повторная проверка</string>
-    <string name="main_outcome_passed_batch">Пройдено · обратное чтение по пакетам</string>
-    <string name="main_status_raw_result">%1$s · %2$s\n%3$s с учётом обратного чтения%4$s%5$s</string>
+    <string name="main_progress_raw_write">%1$s · %2$s %3$s\n%4$s с учётом контрольного чтения</string>
+    <string name="main_outcome_passed_full">Пройдено · контрольное чтение и повторная проверка</string>
+    <string name="main_outcome_passed_batch">Пройдено · контрольное чтение по пакетам</string>
+    <string name="main_status_raw_result">%1$s · %2$s\n%3$s с учётом контрольного чтения%4$s%5$s</string>
     <string name="main_outcome_stage_failure">%1$s · %2$s</string>
-    <string name="main_report_raw_log">RAW · %1$s · %2$s\n%3$s с учётом обратного чтения%4$s\nСектор %5$d B · итоговые лимиты OUT / IN %6$d / %7$d KiB%8$s</string>
+    <string name="main_report_raw_log">RAW · %1$s · %2$s\n%3$s с учётом контрольного чтения%4$s\nСектор %5$d B · итоговые лимиты OUT / IN %6$d / %7$d KiB%8$s</string>
 
     <string name="main_read_check_title">Проверить чтение с USB?</string>
-    <string name="main_read_check_message_basic">%1$s\n\nПроверка только для чтения: до 60 MiB по эталонным данным. Запись на накопитель не выполняется. Сначала закройте другие приложения, работающие с накопителем. Крупные запросы могут отключить несовместимый накопитель. Успешная проверка не гарантирует совместимость с записью.</string>
-    <string name="main_read_check_message_with_compare">%1$s\n\nПроверка только для чтения: до 60 MiB по эталонным данным. Сравнение читает 54 MiB для синхронного чтения и очереди, 120 MiB для 8 и 2 MiB или 72 MiB для Direct. Запись на накопитель не выполняется. Сначала закройте другие приложения, работающие с накопителем. Крупные запросы могут отключить несовместимый накопитель. Успешная проверка не гарантирует совместимость с записью.</string>
+    <string name="main_read_check_message_basic">%1$s\n\nПроверка только для чтения сверяет до 60 MiB с эталонными данными. Запись на накопитель не выполняется. Сначала закройте другие приложения, работающие с накопителем. Крупные запросы могут отключить несовместимый накопитель. Успешная проверка не гарантирует совместимость с записью.</string>
+    <string name="main_read_check_message_with_compare">%1$s\n\nПроверка только для чтения сверяет до 60 MiB с эталонными данными. Сравнение читает 54 MiB для синхронного чтения и очереди, 120 MiB для 8 и 2 MiB или 72 MiB для Direct. Запись на накопитель не выполняется. Сначала закройте другие приложения, работающие с накопителем. Крупные запросы могут отключить несовместимый накопитель. Успешная проверка не гарантирует совместимость с записью.</string>
     <string name="main_action_read_check">Проверка чтения</string>
     <string name="main_compare_title">Сравнить контрольное чтение · без записи</string>
     <string name="main_compare_item_sync_queue_256_kib">Синхронное чтение и очередь · 256 KiB</string>
@@ -232,7 +232,7 @@
     <string name="main_stage_direct_8_mib_reads">Чтение 8 MiB</string>
     <string name="main_stage_direct_24_mib_read">Чтение 24 MiB</string>
     <string name="main_progress_direct_stage">%1$s · %2$d / 72 MiB</string>
-    <string name="main_report_direct_read">%1$s · байты совпали\nЧтение 2, 8 и 24 MiB совпало на первых 24 MiB. Итоговый лимит IN %2$d KiB. Запись не проверялась.</string>
+    <string name="main_report_direct_read">%1$s · байты совпали\nРезультаты чтения 2, 8 и 24 MiB совпали на первых 24 MiB. Итоговый лимит IN %2$d KiB. Запись не проверялась.</string>
 
     <string name="main_title_checking_8_mib_reads">Проверка чтения 8 MiB</string>
     <string name="main_label_read_only_1_mib_usb">ТОЛЬКО ЧТЕНИЕ · USB 1 MiB</string>
@@ -275,20 +275,20 @@
     <string name="main_error_windows_no_mbr">На USB с Windows нет корректной подписи MBR.</string>
     <string name="main_value_unknown">неизвестно</string>
     <string name="main_unknown_filesystem">файловая система неизвестна</string>
-    <string name="main_error_windows_fat32_found">Проверка Windows FAT32 обнаружила: %1$s.</string>
-    <string name="main_verify_windows_fat32_success">Структурная проверка Windows FAT32: MBR и загрузочные метаданные FAT совпали. Побайтовое сравнение с источником неприменимо.</string>
+    <string name="main_error_windows_fat32_found">Проверка Windows FAT32 обнаружила %1$s.</string>
+    <string name="main_verify_windows_fat32_success">Структурная проверка Windows FAT32 подтвердила совпадение MBR и загрузочных метаданных FAT. Побайтовое сравнение с источником неприменимо.</string>
     <string name="main_error_ntfs_mbr_no_ntfs_vbr">Проверка Windows NTFS MBR не нашла NTFS VBR.</string>
     <string name="main_error_ntfs_mbr_found_gpt">Проверка Windows NTFS MBR неожиданно обнаружила метаданные GPT.</string>
     <string name="main_error_ntfs_mbr_no_data">Проверка Windows NTFS MBR не нашла раздел данных 0x07.</string>
     <string name="main_error_ntfs_mbr_no_helper">Проверка Windows NTFS MBR не нашла вспомогательный раздел 0xEF.</string>
-    <string name="main_verify_windows_ntfs_mbr_success">Структурная проверка Windows NTFS MBR: MBR, NTFS VBR и вспомогательный раздел UEFI:NTFS совпали. Совместимость с Secure Boot не проверена на реальном ПК.</string>
+    <string name="main_verify_windows_ntfs_mbr_success">Структурная проверка Windows NTFS MBR подтвердила совпадение MBR, NTFS VBR и вспомогательного раздела UEFI:NTFS. Совместимость с Secure Boot не проверена на реальном ПК.</string>
     <string name="main_error_ntfs_gpt_no_ntfs_vbr">Проверка Windows NTFS GPT не нашла NTFS VBR.</string>
     <string name="main_error_ntfs_gpt_no_layout">Проверка Windows NTFS GPT не нашла корректную разметку GPT из двух разделов.</string>
-    <string name="main_verify_windows_ntfs_gpt_success">Структурная проверка Windows NTFS GPT: метаданные GPT, NTFS VBR и разметка вспомогательного раздела совпали. Совместимость с Secure Boot не проверена на реальном ПК.</string>
+    <string name="main_verify_windows_ntfs_gpt_success">Структурная проверка Windows NTFS GPT подтвердила совпадение метаданных GPT, NTFS VBR и разметки вспомогательного раздела. Совместимость с Secure Boot не проверена на реальном ПК.</string>
 
     <string name="main_action_read_benchmark">Тест скорости чтения</string>
     <string name="main_progress_benchmark">Тест скорости: чтение %1$d%%</string>
-    <string name="main_status_read_benchmark">Скорость чтения: %1$s/s на %2$s.</string>
+    <string name="main_status_read_benchmark">Результат теста чтения: %1$s/s, объём %2$s.</string>
 
     <string name="main_download_confirm_title">Скачать и перезаписать USB?</string>
     <string name="main_download_confirm_message">Данные с URL записываются напрямую в %1$s.</string>
@@ -306,7 +306,7 @@
     <string name="main_capacity_line">Ёмкость: %1$s</string>
     <string name="main_title_safe_capacity_probe">Безопасная проверка ёмкости</string>
     <string name="main_progress_capacity_probe">Проверка ёмкости: чтение %1$d%%</string>
-    <string name="main_capacity_not_destructive">Проверка только для чтения завершена, данные не записывались. Это не разрушительный тест поддельной ёмкости.</string>
+    <string name="main_capacity_not_destructive">Проверка только для чтения завершена, данные не записывались. Это не тест поддельной ёмкости с записью на накопитель.</string>
     <string name="main_capacity_sampled_bytes">Прочитано байт: %1$s</string>
     <string name="main_capacity_offset_crc">Смещение %1$s: CRC32 %2$s</string>
 
@@ -317,7 +317,7 @@
     <string name="main_line_table">Таблица: %1$s</string>
     <string name="main_partition_table_mbr">MBR</string>
     <string name="main_partition_table_gpt">GPT</string>
-    <string name="main_partition_fs_targets">Целевые файловые системы: FAT32, exFAT</string>
+    <string name="main_partition_fs_targets">Файловые системы: FAT32, exFAT</string>
     <string name="main_line_volume_label">Метка тома: %1$s</string>
     <string name="main_partition_start_sector">Начальный сектор: %1$d</string>
     <string name="main_partition_sector_count">Число секторов: %1$d</string>
@@ -344,10 +344,10 @@
     <string name="main_reinit_step2">2. Создать один раздел %1$s в MBR.</string>
     <string name="main_reinit_step3">3. Отформатировать раздел как %1$s с меткой %2$s.</string>
     <string name="main_reinit_step4">4. %1$s</string>
-    <string name="main_recovery_verify_fat32">Прочитать обратно и проверить MBR, загрузочный сектор FAT32 и сектор FSInfo.</string>
-    <string name="main_recovery_verify_exfat">Прочитать обратно и проверить MBR, основной загрузочный сектор exFAT, сектор контрольной суммы и резервный загрузочный сектор.</string>
-    <string name="main_recovery_verify_other">Прочитать обратно и проверить перезаписанные метаданные восстановления.</string>
-    <string name="main_reinit_not_secure_erase">Это не безопасное стирание и не полная очистка диска. Содержимое существующих файлов за пределами перезаписанных метаданных может остаться до будущей перезаписи.</string>
+    <string name="main_recovery_verify_fat32">Перечитать и проверить MBR, загрузочный сектор FAT32 и сектор FSInfo.</string>
+    <string name="main_recovery_verify_exfat">Перечитать и проверить MBR, основной загрузочный сектор exFAT, сектор контрольной суммы и резервный загрузочный сектор.</string>
+    <string name="main_recovery_verify_other">Перечитать и проверить перезаписанные метаданные восстановления.</string>
+    <string name="main_reinit_not_secure_erase">Это не безопасное стирание и не полная очистка диска. Файлы вне перезаписанной области метаданных могут остаться на диске до следующей перезаписи.</string>
     <string name="main_reinit_internal_storage_not_used">Внутреннее хранилище Android здесь не используется. Задействован только выбранный USB-накопитель.</string>
     <string name="main_reinit_type_r_to_continue">Введите R, чтобы продолжить.</string>
     <string name="main_reinit_title">Переинициализировать USB как %1$s?</string>
@@ -379,7 +379,7 @@
     <string name="main_title_windows_iso_helper">Помощник ISO Windows</string>
     <string name="main_archive_zip_plan">Архивы ZIP можно распаковать средствами платформы.</string>
     <string name="main_archive_unknown">Этот файл не распознан как архив.</string>
-    <string name="main_archive_unsupported_plan">Распаковка %1$s недоступна в этой сборке. Сначала нужен проверенный архивный компонент.</string>
+    <string name="main_archive_unsupported_plan">Распаковка %1$s недоступна в этой сборке. Сначала нужен проверенный компонент для распаковки.</string>
     <string name="main_archive_plan_message">Образ: %1$s\nТип архива: %2$s\n%3$s</string>
     <string name="main_title_archive_extraction">Распаковка архива</string>
     <string name="main_status_archive_kind_unsupported">Поддерживается распаковка ZIP и 7z. %1$s не поддерживается.</string>
@@ -434,19 +434,19 @@
     <string name="main_status_iso_url_selected">%1$s: выбрана ссылка ISO.</string>
 
     <string name="main_uefi_ntfs_confirm_title">Записать разметку UEFI:NTFS?</string>
-    <string name="main_uefi_ntfs_confirm_message">Это перезапишет MBR на %1$s: раздел 1 типа 0x07 (область данных NTFS, пустая файловая система) и раздел 2 типа 0xEF со встроенным вспомогательным образом UEFI:NTFS. Полная файловая система NTFS не создаётся, файлы Windows не копируются. Существующее содержимое USB станет недоступным, пока вы не отформатируете или не перезапишете накопитель.</string>
+    <string name="main_uefi_ntfs_confirm_message">Это перезапишет MBR на %1$s: раздел 1 типа 0x07 (область данных NTFS без файловой системы) и раздел 2 типа 0xEF со встроенным вспомогательным образом UEFI:NTFS. Полная файловая система NTFS не создаётся, файлы Windows не копируются. Существующее содержимое USB станет недоступным, пока вы не отформатируете или не перезапишете накопитель.</string>
     <string name="main_title_writing_uefi_ntfs_layout">Запись разметки UEFI:NTFS</string>
-    <string name="main_status_uefi_ntfs_written">Разметка UEFI:NTFS записана на %1$s: режим=%2$s, данные LBA %3$d (тип 0x07), вспомогательный раздел LBA %4$d (тип 0xEF). Подписанный компонент X64 совпадает с эталонным: %5$s. Совместимость с Secure Boot не проверена на реальном ПК.</string>
+    <string name="main_status_uefi_ntfs_written">Разметка UEFI:NTFS записана на %1$s: режим=%2$s, данные LBA %3$d (тип 0x07), вспомогательный раздел LBA %4$d (тип 0xEF). Подписанный вспомогательный компонент X64 совпадает с закреплённым эталоном: %5$s. Совместимость с Secure Boot не проверена на реальном ПК.</string>
 
     <string name="main_title_uefi_ntfs_layout">Разметка UEFI:NTFS</string>
     <string name="main_uefi_ntfs_mode_mbr">MBR</string>
     <string name="main_uefi_ntfs_mode_gpt">GPT</string>
-    <string name="main_uefi_ntfs_line_mode">Режим таблицы разделов: %1$s (MBR 0x07 + 0xEF; GPT нет).</string>
+    <string name="main_uefi_ntfs_line_mode">Режим таблицы разделов: %1$s (MBR 0x07 + 0xEF, без GPT).</string>
     <string name="main_uefi_ntfs_line_written">MBR и вспомогательный образ записаны.</string>
     <string name="main_uefi_ntfs_line_data">Раздел данных: LBA %1$d, секторов %2$d, тип 0x07</string>
     <string name="main_uefi_ntfs_line_helper">Вспомогательный ESP: LBA %1$d, секторов %2$d, тип 0xEF</string>
     <string name="main_uefi_ntfs_line_size">Размер компонента: %1$s</string>
-    <string name="main_uefi_ntfs_line_pinned">Подписанный компонент X64 совпадает с эталонным: %1$s</string>
+    <string name="main_uefi_ntfs_line_pinned">Подписанный вспомогательный компонент X64 совпадает с закреплённым эталоном: %1$s</string>
     <string name="main_uefi_ntfs_line_secure_boot">Совместимость с Secure Boot: не проверена на реальном ПК</string>
     <string name="main_uefi_ntfs_line_ntfs_not_written">Содержимое файловой системы NTFS на томе данных не записывалось.</string>
 
@@ -456,5 +456,5 @@
     <string name="main_title_writing_freedos_usb">Запись USB с FreeDOS</string>
     <string name="main_progress_writing_freedos">Запись FreeDOS: %1$d%% (%2$s)</string>
     <string name="main_status_freedos_written">Образ FreeDOS записан на USB: %1$s.</string>
-    <string name="main_error_missing_freedos_size_sidecar">Отсутствует сопутствующий файл с размером образа FreeDOS.</string>
+    <string name="main_error_missing_freedos_size_sidecar">Отсутствует файл с размером образа FreeDOS.</string>
 </resources>

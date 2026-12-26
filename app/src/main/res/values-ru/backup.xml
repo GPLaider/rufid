@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backup_format_iso">Извлечь том ISO (.iso)</string>
-    <string name="backup_title_checking_usb">Проверка источника USB для копии</string>
+    <string name="backup_title_checking_usb">Проверка USB-источника для копии</string>
     <string name="backup_title_checking_iso">Проверка тома ISO на USB</string>
     <string name="backup_title_creating_iso">Создание тома ISO (.iso)</string>
     <string name="backup_size_with_bytes">%1$s (%2$d B)</string>
-    <string name="backup_status_source_ready">Источник USB на %1$s готов. Выберите, куда сохранить копию.</string>
+    <string name="backup_status_source_ready">USB-источник на %1$s готов. Выберите, куда сохранить копию.</string>
     <string name="backup_status_iso_ready">%1$s: том ISO готов. Размер: %2$s. Выберите, куда сохранить файл.</string>
     <string name="backup_error_check_failed">Не удалось проверить %1$s: %2$s</string>
-    <string name="backup_error_usb_changed">Устройство %1$s или разрешение USB изменились. Выберите накопитель снова и повторите попытку. Если файл уже выбран, Android мог оставить его пустым.</string>
+    <string name="backup_error_usb_changed">Накопитель %1$s или доступ к USB изменились. Выберите накопитель снова и повторите попытку. Если файл уже выбран, Android мог оставить его пустым.</string>
     <string name="backup_error_source_changed">USB-источник на %1$s изменился до записи. Данные не записаны. Если файл уже выбран, Android мог оставить его пустым.</string>
     <string name="backup_iso_confirm_title">Извлечь том ISO?</string>
-    <string name="backup_iso_confirm_message">%1$s\n\nРазмер экспорта: %2$s\nФайл: %3$s\n\nЭкспортируется только поддерживаемый том ISO 9660 со смещения 0. Другие форматы не преобразуются. Заполнение, разделы и конечные байты за пределами тома не включаются, поэтому файл .iso может отличаться от исходного ISO. Возможность загрузки не гарантируется.\n\nДля полной копии всех байтов выберите Образ RAW (.img) или Сжатый gzip-образ (.img.gz).</string>
+    <string name="backup_iso_confirm_message">%1$s\n\nРазмер экспорта: %2$s\nФайл: %3$s\n\nЭкспортируется только поддерживаемый том ISO 9660 со смещения 0. Обычные файлы не преобразуются. Заполнение, разделы и хвостовые данные за пределами тома не включаются, поэтому файл .iso может отличаться от исходного ISO. Возможность загрузки не гарантируется.\n\nДля полной копии всех байтов выберите образ Raw (.img) или сжатый образ gzip (.img.gz).</string>
     <string name="backup_action_choose_iso">Куда сохранить</string>
     <string name="backup_iso_unsupported_title">Том ISO недоступен</string>
-    <string name="backup_iso_unsupported_message">%1$s\n\nПоддерживаемый том ISO 9660 со смещения 0 не найден. Ничего не сохранено.\n\nЧтобы сохранить весь USB-накопитель, выберите Образ RAW (.img) или Сжатый gzip-образ (.img.gz).</string>
-    <string name="backup_status_iso_unsupported">Для %1$s не найден поддерживаемый том ISO 9660. Ничего не сохранено.</string>
+    <string name="backup_iso_unsupported_message">%1$s\n\nПоддерживаемый том ISO 9660 со смещения 0 не найден. Ничего не сохранено.\n\nЧтобы сохранить весь USB-накопитель, выберите образ Raw (.img) или сжатый образ gzip (.img.gz).</string>
+    <string name="backup_status_iso_unsupported">На %1$s не найден поддерживаемый том ISO 9660. Ничего не сохранено.</string>
     <string name="backup_status_cancelled_clean">Создание копии отменено. Ничего не сохранено.</string>
     <string name="backup_status_cancelled_incomplete">Создание копии отменено. Файл %1$s может быть неполным.</string>
     <string name="backup_status_picker_expired">Срок запроса копии истёк. Данные не записаны. Android мог оставить пустой файл в выбранном месте. Выберите формат копии снова.</string>

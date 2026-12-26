@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backup_format_iso">Extraer volumen ISO (.iso)</string>
-    <string name="backup_title_checking_usb">Comprobando la fuente USB para la copia</string>
-    <string name="backup_title_checking_iso">Comprobando el volumen ISO en USB</string>
+    <string name="backup_title_checking_usb">Comprobando la fuente USB de la copia</string>
+    <string name="backup_title_checking_iso">Comprobando el volumen ISO en la unidad USB</string>
     <string name="backup_title_creating_iso">Creando volumen ISO (.iso)</string>
     <string name="backup_size_with_bytes">%1$s (%2$d B)</string>
     <string name="backup_status_source_ready">La fuente USB en %1$s está lista. Elige dónde guardar la copia.</string>
     <string name="backup_status_iso_ready">El volumen ISO en %1$s está listo. Tamaño: %2$s. Elige dónde guardar el archivo.</string>
     <string name="backup_error_check_failed">No se pudo comprobar %1$s: %2$s</string>
-    <string name="backup_error_usb_changed">El dispositivo %1$s o su permiso USB cambió. Vuelve a seleccionar la unidad e inténtalo de nuevo. Si ya elegiste un archivo, Android pudo dejarlo vacío.</string>
+    <string name="backup_error_usb_changed">La unidad %1$s o su permiso USB cambió. Vuelve a seleccionar la unidad e inténtalo de nuevo. Si ya elegiste un archivo, Android pudo dejarlo vacío.</string>
     <string name="backup_error_source_changed">La fuente USB en %1$s cambió antes de escribir. No se escribieron datos. Si ya elegiste un archivo, Android pudo dejarlo vacío.</string>
     <string name="backup_iso_confirm_title">¿Extraer volumen ISO?</string>
-    <string name="backup_iso_confirm_message">%1$s\n\nTamaño de exportación: %2$s\nArchivo: %3$s\n\nSolo se exporta un volumen ISO 9660 compatible en el desplazamiento 0. Los demás formatos no se convierten. El relleno, las particiones y los bytes finales fuera del volumen se omiten, así que el .iso puede diferir del ISO original. No se garantiza que arranque.\n\nPara una copia completa de todos los bytes, elige Imagen RAW (.img) o Imagen gzip comprimida (.img.gz).</string>
+    <string name="backup_iso_confirm_message">%1$s\n\nTamaño de exportación: %2$s\nArchivo: %3$s\n\nSolo se exporta un volumen ISO 9660 compatible en el desplazamiento 0. Los archivos normales no se convierten. El relleno, las particiones y los datos finales fuera del volumen se omiten, así que el .iso puede diferir del ISO original. No se garantiza que arranque.\n\nPara una copia completa de todos los bytes, elige una imagen Raw (.img) o una imagen gzip comprimida (.img.gz).</string>
     <string name="backup_action_choose_iso">Dónde guardar</string>
     <string name="backup_iso_unsupported_title">Volumen ISO no disponible</string>
-    <string name="backup_iso_unsupported_message">%1$s\n\nNo se encontró un volumen ISO 9660 compatible en el desplazamiento 0. No se guardó nada.\n\nPara copiar toda la unidad USB, elige Imagen RAW (.img) o Imagen gzip comprimida (.img.gz).</string>
+    <string name="backup_iso_unsupported_message">%1$s\n\nNo se encontró un volumen ISO 9660 compatible en el desplazamiento 0. No se guardó nada.\n\nPara copiar toda la unidad USB, elige una imagen Raw (.img) o una imagen gzip comprimida (.img.gz).</string>
     <string name="backup_status_iso_unsupported">No hay un volumen ISO 9660 compatible en %1$s. No se guardó nada.</string>
     <string name="backup_status_cancelled_clean">Copia cancelada. No se guardó nada.</string>
     <string name="backup_status_cancelled_incomplete">Copia cancelada. %1$s puede estar incompleto.</string>
