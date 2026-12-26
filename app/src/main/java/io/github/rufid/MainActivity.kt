@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -102,7 +103,11 @@ import io.github.rufid.ui.RufidTab
 import io.github.rufid.windows.WindowsCustomizationOptions
 import io.github.rufid.windows.WindowsIsoPlan
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 private data class UiPalette(
     val isDark: Boolean,
@@ -166,6 +171,17 @@ private enum class BootMode {
     FreeDos,
 }
 
+private data class PendingBackup(
+    val request: BackupRequest,
+    val device: UsbMassStorageDevice,
+)
+
+private sealed interface IoResult<out T> {
+    data class Success<T>(val value: T) : IoResult<T>
+    data object Cancelled : IoResult<Nothing>
+    data class Failure(val error: Throwable) : IoResult<Nothing>
+}
+
 @SuppressLint("SetTextI18n")
 class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -173,9 +189,9 @@ class MainActivity : Activity() {
     private lateinit var ui: UiPalette
 
     private var selectedImage: AndroidUriImageSource? = null
-    private var selectedBackupOutput: Uri? = null
-    private var backupCompressGzip: Boolean = false
+    private var pendingBackup: PendingBackup? = null
     private var explicitTarget: UsbTarget? = null
+    @Volatile
     private var usbGeneration = 0
     private lateinit var rawOptions: LinearLayout
     private var rawPicker: android.widget.Spinner? = null
@@ -192,6 +208,7 @@ class MainActivity : Activity() {
     private var activeTab: RufidTab = RufidTab.Write
     private var pendingExportTreeCallback: ((Uri) -> Unit)? = null
     private var devices: List<UsbMassStorageDevice> = emptyList()
+    @Volatile
     private var selectedDevice: UsbMassStorageDevice? = null
     private var bootMode: BootMode = BootMode.Image
     private var imageWriteMode: IsoWriteMode = IsoWriteMode.RawImage
@@ -199,6 +216,7 @@ class MainActivity : Activity() {
     private var currentOperation: CancellationToken? = null
 
     private lateinit var tabWriteButton: Button
+    private lateinit var cancelButton: Button
     private lateinit var tabFormatButton: Button
     private lateinit var tabHealthButton: Button
     private lateinit var tabRecoverButton: Button
@@ -266,6 +284,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         currentOperation?.cancel()
+        pendingBackup = null
         runCatching { unregisterReceiver(usbPermissionReceiver) }
         super.onDestroy()
     }
@@ -288,6 +307,10 @@ class MainActivity : Activity() {
     @Deprecated("Uses classic Activity result API to avoid adding dependencies.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_CREATE_BACKUP) {
+            handleBackupPickerResult(resultCode, data?.data)
+            return
+        }
         if (resultCode != RESULT_OK) return
 
         safeAction(getString(R.string.main_action_handling_document)) {
@@ -303,16 +326,6 @@ class MainActivity : Activity() {
                     selectedImage = AndroidUriImageSource.from(contentResolver, uri)
                     bootMode = BootMode.Image
                     renderSelection()
-                }
-                REQ_CREATE_BACKUP -> {
-                    contentResolver.takePersistableUriPermissionSafe(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    selectedBackupOutput = uri
-                    val device = selectedDevice
-                    if (device == null) {
-                        setStatus(getString(R.string.main_backup_target_selected_no_usb))
-                    } else {
-                        createBackup(uri, device)
-                    }
                 }
                 REQ_PICK_EXTRACT_TREE -> {
                     contentResolver.takePersistableUriPermissionSafe(
@@ -383,10 +396,11 @@ class MainActivity : Activity() {
                 value = deviceText,
                 action = actionButton(getString(R.string.main_button_scan), ButtonTone.Secondary) { refreshDevices() },
             ))
+            cancelButton = actionButton(getString(R.string.main_button_cancel), ButtonTone.Secondary) { cancelCurrentOperation() }
             addView(buttonRow(
                 actionButton(getString(R.string.main_button_choose), ButtonTone.Secondary) { chooseUsbDevice() },
                 actionButton(getString(R.string.main_button_permission), ButtonTone.Secondary) { requestSelectedUsbPermission() },
-                actionButton(getString(R.string.main_button_cancel), ButtonTone.Secondary) { cancelCurrentOperation() },
+                cancelButton,
             ))
         })
 
@@ -1054,27 +1068,474 @@ class MainActivity : Activity() {
     }
 
     private fun pickBackupOutput() {
-        if (selectedDevice == null) {
-            setStatus(getString(R.string.main_status_select_usb_device_first))
+        if (isFinishing || isDestroyed || pendingBackup != null) return
+        if (currentOperation != null) {
+            showBackupStatus(getString(R.string.main_status_another_operation_running))
             return
         }
+        val device = selectedDevice
+        if (device == null) {
+            showBackupStatus(getString(R.string.main_status_select_usb_device_first))
+            return
+        }
+        if (!usbManager.hasPermission(device.device)) {
+            requestSelectedUsbPermission()
+            return
+        }
+        val generation = usbGeneration
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.main_backup_format_title))
-            .setItems(arrayOf(
-                getString(R.string.main_backup_format_raw),
-                getString(R.string.main_backup_format_gzip),
-            )) { _, which ->
-                backupCompressGzip = which == 1
-                val ext = if (backupCompressGzip) "rufid-usb-backup.img.gz" else "rufid-usb-backup.img"
-                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/octet-stream"
-                    putExtra(Intent.EXTRA_TITLE, ext)
-                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            .setItems(backupFormatLabels()) { _, which ->
+                if (!isFinishing && !isDestroyed) {
+                    if (generation != usbGeneration || !usbManager.hasPermission(device.device)) {
+                        showBackupStatus(getString(R.string.backup_error_usb_changed, device.label))
+                    } else {
+                        startBackupPreflight(backupFormatForChoice(which))
+                    }
                 }
-                startActivityForResult(intent, REQ_CREATE_BACKUP)
             }
             .show()
+    }
+
+    internal fun backupFormatLabels(): Array<String> = arrayOf(
+        getString(R.string.main_backup_format_raw),
+        getString(R.string.main_backup_format_gzip),
+        getString(R.string.backup_format_iso),
+    )
+
+    internal fun backupFormatForChoice(which: Int): BackupFormat = when (which) {
+        0 -> BackupFormat.Raw
+        1 -> BackupFormat.Gzip
+        2 -> BackupFormat.IsoVolume
+        else -> error("Unknown backup format choice: $which")
+    }
+
+    private fun backupIdentityStillValid(device: UsbMassStorageDevice, identity: BackupIdentity): Boolean {
+        if (identity.generation != usbGeneration) return false
+        if (selectedDevice?.target != identity.target || device.target != identity.target) return false
+        return try {
+            requireSameTarget(device, identity.generation)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun startBackupPreflight(format: BackupFormat) {
+        if (isFinishing || isDestroyed || pendingBackup != null) return
+        if (currentOperation != null) {
+            showBackupStatus(getString(R.string.main_status_another_operation_running))
+            return
+        }
+        val device = selectedDevice
+        if (device == null) {
+            showBackupStatus(getString(R.string.main_status_select_usb_device_first))
+            return
+        }
+        if (!usbManager.hasPermission(device.device)) {
+            requestSelectedUsbPermission()
+            return
+        }
+        val identity = BackupIdentity(
+            generation = usbGeneration,
+            target = device.target,
+            label = device.label,
+        )
+        if (!backupIdentityStillValid(device, identity)) {
+            showBackupStatus(getString(R.string.backup_error_usb_changed, device.label))
+            return
+        }
+        pendingBackup = null
+        val title = getString(
+            if (format == BackupFormat.IsoVolume) R.string.backup_title_checking_iso
+            else R.string.backup_title_checking_usb,
+        )
+        runIoOperation(
+            title = title,
+            work = { token ->
+                token.throwIfCancelled()
+                UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
+                    token.throwIfCancelled()
+                    BackupExporter.preflight(format, blockDevice, token)
+                }
+            },
+        ) { outcome ->
+            handleBackupPreflightOutcome(format, device, identity, outcome)
+        }
+        revealBackupStatus()
+    }
+
+    private fun handleBackupPreflightOutcome(
+        format: BackupFormat,
+        device: UsbMassStorageDevice,
+        identity: BackupIdentity,
+        outcome: IoResult<BackupPreflightOutcome>,
+    ) {
+        if (isFinishing || isDestroyed) return
+        when (outcome) {
+            is IoResult.Success -> {
+                if (!backupIdentityStillValid(device, identity)) {
+                    showBackupStatus(getString(R.string.backup_error_usb_changed, identity.label))
+                    return
+                }
+                when (val preflight = outcome.value) {
+                    is BackupPreflightOutcome.Ready -> {
+                        if (format == BackupFormat.IsoVolume) {
+                            val exportBytes = preflight.exportByteCount
+                            if (exportBytes == null) {
+                                showBackupStatus(
+                                    getString(R.string.backup_error_source_changed, identity.label),
+                                )
+                            } else {
+                                showIsoExportConfirmation(
+                                    device = device,
+                                    identity = identity,
+                                    capacityBytes = preflight.capacityBytes,
+                                    exportBytes = exportBytes,
+                                )
+                            }
+                        } else {
+                            showBackupStatus(getString(R.string.backup_status_source_ready, identity.label))
+                            launchBackupPicker(
+                                request = BackupRequest(
+                                    format = format,
+                                    identity = identity,
+                                    capacityBytes = preflight.capacityBytes,
+                                ),
+                                device = device,
+                            )
+                        }
+                    }
+                    is BackupPreflightOutcome.UnsupportedIso -> showIsoUnsupported(device)
+                }
+            }
+            IoResult.Cancelled -> showBackupStatus(getString(R.string.backup_status_cancelled_clean))
+            is IoResult.Failure -> {
+                val error = outcome.error
+                if (error is SecurityException || error is IllegalArgumentException) {
+                    showBackupStatus(getString(R.string.backup_error_usb_changed, identity.label))
+                } else {
+                    showBackupStatus(
+                        getString(
+                            R.string.backup_error_check_failed,
+                            identity.label,
+                            LastErrorReport.userMessage(error),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showIsoExportConfirmation(
+        device: UsbMassStorageDevice,
+        identity: BackupIdentity,
+        capacityBytes: Long,
+        exportBytes: Long,
+    ) {
+        if (isFinishing || isDestroyed || pendingBackup != null) return
+        val size = getString(R.string.backup_size_with_bytes, ByteFormatter.format(exportBytes), exportBytes)
+        val fileName = BackupFormat.IsoVolume.suggestedFileName
+        showBackupStatus(getString(R.string.backup_status_iso_ready, identity.label, size))
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.backup_iso_confirm_title))
+            .setMessage(getString(R.string.backup_iso_confirm_message, device.description(), size, fileName))
+            .setNegativeButton(getString(R.string.main_dialog_cancel)) { _, _ ->
+                if (!isFinishing && !isDestroyed) {
+                    showBackupStatus(getString(R.string.backup_status_cancelled_clean))
+                }
+            }
+            .setPositiveButton(getString(R.string.backup_action_choose_iso)) { _, _ ->
+                if (!isFinishing && !isDestroyed) {
+                    if (!backupIdentityStillValid(device, identity)) {
+                        showBackupStatus(getString(R.string.backup_error_usb_changed, identity.label))
+                    } else {
+                        launchBackupPicker(
+                            request = BackupRequest(
+                                format = BackupFormat.IsoVolume,
+                                identity = identity,
+                                capacityBytes = capacityBytes,
+                                exportByteCount = exportBytes,
+                            ),
+                            device = device,
+                        )
+                    }
+                }
+            }
+            .setOnCancelListener {
+                if (!isFinishing && !isDestroyed) {
+                    showBackupStatus(getString(R.string.backup_status_cancelled_clean))
+                }
+            }
+            .show()
+    }
+
+    private fun showIsoUnsupported(device: UsbMassStorageDevice) {
+        if (isFinishing || isDestroyed) return
+        showBackupStatus(getString(R.string.backup_status_iso_unsupported, device.label))
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.backup_iso_unsupported_title))
+            .setMessage(getString(R.string.backup_iso_unsupported_message, device.description()))
+            .setPositiveButton(getString(R.string.main_dialog_ok), null)
+            .show()
+    }
+
+    private fun launchBackupPicker(request: BackupRequest, device: UsbMassStorageDevice) {
+        if (isFinishing || isDestroyed || pendingBackup != null) return
+        if (currentOperation != null) {
+            showBackupStatus(getString(R.string.main_status_another_operation_running))
+            return
+        }
+        if (!backupIdentityStillValid(device, request.identity)) {
+            showBackupStatus(getString(R.string.backup_error_usb_changed, request.identity.label))
+            return
+        }
+        pendingBackup = PendingBackup(request, device)
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, request.format.suggestedFileName)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        try {
+            startActivityForResult(intent, REQ_CREATE_BACKUP)
+        } catch (error: Throwable) {
+            pendingBackup = null
+            LastErrorReport.write(this, getString(R.string.main_action_backup_usb_to_image), error)
+            showBackupStatus(
+                getString(
+                    R.string.backup_error_picker_failed,
+                    request.identity.label,
+                    LastErrorReport.userMessage(error),
+                ),
+            )
+        }
+    }
+
+    private fun handleBackupPickerResult(resultCode: Int, uri: Uri?) {
+        if (isFinishing || isDestroyed) {
+            pendingBackup = null
+            return
+        }
+        val pending = pendingBackup
+        pendingBackup = null
+        val decision = resolveBackupPickerResult(
+            succeeded = resultCode == RESULT_OK,
+            pendingRequest = pending?.request,
+            hasUri = uri != null,
+        )
+        when (decision) {
+            BackupPickerDecision.Cancelled ->
+                showBackupStatus(getString(R.string.backup_status_cancelled_clean))
+            BackupPickerDecision.Expired ->
+                showBackupStatus(getString(R.string.backup_status_picker_expired))
+            BackupPickerDecision.NoDocument ->
+                showBackupStatus(getString(R.string.backup_status_no_document))
+            is BackupPickerDecision.Proceed -> {
+                val active = pending
+                val chosenUri = uri
+                if (active == null || chosenUri == null) {
+                    showBackupStatus(getString(R.string.backup_status_picker_expired))
+                    return
+                }
+                if (!backupIdentityStillValid(active.device, decision.request.identity)) {
+                    showBackupStatus(getString(R.string.backup_error_usb_changed, decision.request.identity.label))
+                    return
+                }
+                startBackup(decision.request, active.device, chosenUri)
+            }
+        }
+    }
+
+    private fun startBackup(request: BackupRequest, device: UsbMassStorageDevice, outputUri: Uri) {
+        if (isFinishing || isDestroyed) return
+        if (currentOperation != null) {
+            showBackupStatus(getString(R.string.main_status_another_operation_running))
+            return
+        }
+        if (!backupIdentityStillValid(device, request.identity)) {
+            showBackupStatus(getString(R.string.backup_error_usb_changed, request.identity.label))
+            return
+        }
+        val title = getString(
+            when (request.format) {
+                BackupFormat.IsoVolume -> R.string.backup_title_creating_iso
+                BackupFormat.Gzip -> R.string.main_title_creating_compressed_backup
+                BackupFormat.Raw -> R.string.main_title_creating_backup
+            },
+        )
+        val displayName = AtomicReference(request.format.suggestedFileName)
+        val outputStarted = AtomicBoolean(false)
+        runIoOperation(
+            title = title,
+            work = { token ->
+                token.throwIfCancelled()
+                if (!backupIdentityStillValid(device, request.identity)) throw BackupSourceChangedException()
+                displayName.set(documentDisplayName(outputUri, request.format.suggestedFileName))
+                token.throwIfCancelled()
+                UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
+                    val byteCount = BackupExporter.verifiedByteCount(request, blockDevice, token)
+                    token.throwIfCancelled()
+                    if (!backupIdentityStillValid(device, request.identity)) throw BackupSourceChangedException()
+                    val output = openBackupOutput(outputUri)
+                    outputStarted.set(true)
+                    output.use {
+                        BlockDeviceBackup(blockDevice).backup(
+                            output = it,
+                            byteCount = byteCount,
+                            compressGzip = request.format.compressGzip,
+                            cancellationToken = token,
+                        ) { progress ->
+                            postProgress(
+                                getString(
+                                    R.string.main_progress_backup,
+                                    progress.percent,
+                                    ByteFormatter.format(progress.bytesDone),
+                                ),
+                                progress.percent,
+                            )
+                        }
+                    }
+                    token.throwIfCancelled()
+                }
+            },
+        ) { outcome ->
+            handleBackupOutcome(request, displayName.get(), outputStarted.get(), outcome)
+        }
+        revealBackupStatus()
+    }
+
+    private fun openBackupOutput(uri: Uri): OutputStream {
+        var failure: Throwable? = null
+        for (mode in listOf("wt", "w")) {
+            try {
+                val stream = contentResolver.openOutputStream(uri, mode)
+                if (stream != null) return stream
+                if (failure == null) {
+                    failure = IOException(getString(R.string.main_error_open_backup_output))
+                }
+            } catch (error: SecurityException) {
+                throw error
+            } catch (error: IllegalArgumentException) {
+                if (failure == null) failure = error
+            } catch (error: FileNotFoundException) {
+                if (failure == null) failure = error
+            }
+        }
+        val cause = failure
+        if (cause != null) throw IOException(getString(R.string.main_error_open_backup_output), cause)
+        throw IOException(getString(R.string.main_error_open_backup_output))
+    }
+
+    private fun handleBackupOutcome(
+        request: BackupRequest,
+        displayName: String,
+        outputStarted: Boolean,
+        outcome: IoResult<Unit>,
+    ) {
+        if (isFinishing || isDestroyed) return
+        when (outcome) {
+            is IoResult.Success -> {
+                progressBar.progress = 100
+                val message = when (request.format) {
+                    BackupFormat.IsoVolume -> {
+                        val bytes = request.exportByteCount ?: request.capacityBytes
+                        val size = getString(R.string.backup_size_with_bytes, ByteFormatter.format(bytes), bytes)
+                        getString(
+                            R.string.backup_status_iso_saved,
+                            request.identity.label,
+                            displayName,
+                            size,
+                        )
+                    }
+                    BackupFormat.Raw, BackupFormat.Gzip -> getString(
+                        R.string.backup_status_backup_saved,
+                        request.identity.label,
+                        displayName,
+                    )
+                }
+                showBackupStatus(message)
+            }
+            IoResult.Cancelled -> {
+                val message = if (outputStarted) {
+                    getString(R.string.backup_status_cancelled_incomplete, displayName)
+                } else {
+                    getString(R.string.backup_status_cancelled_clean)
+                }
+                showBackupStatus(message)
+            }
+            is IoResult.Failure -> {
+                val error = outcome.error
+                val message = when {
+                    error is BackupSourceChangedException -> getString(
+                        R.string.backup_error_source_changed,
+                        request.identity.label,
+                    )
+                    outputStarted -> getString(
+                        R.string.backup_error_failed_incomplete,
+                        request.identity.label,
+                        LastErrorReport.userMessage(error),
+                        displayName,
+                    )
+                    else -> getString(
+                        R.string.backup_error_failed_no_write,
+                        request.identity.label,
+                        LastErrorReport.userMessage(error),
+                    )
+                }
+                showBackupStatus(message)
+            }
+        }
+    }
+
+    private fun documentDisplayName(uri: Uri, fallback: String): String {
+        val queried = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) cursor.getString(index) else null
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+        return queried?.takeIf { it.isNotBlank() } ?: fallback
+    }
+
+    private fun showBackupStatus(message: String) {
+        if (isFinishing || isDestroyed) return
+        setStatus(message)
+        revealBackupStatus()
+    }
+
+    private fun revealStatus() {
+        if (isFinishing || isDestroyed || !::statusText.isInitialized || !::mainScroll.isInitialized) return
+        statusText.post {
+            if (!isFinishing && !isDestroyed && statusText.isShown) {
+                val bounds = android.graphics.Rect()
+                statusText.getDrawingRect(bounds)
+                mainScroll.offsetDescendantRectToMyCoords(statusText, bounds)
+                mainScroll.scrollTo(0, (bounds.top - mainScroll.paddingTop - dp(36)).coerceAtLeast(0))
+            }
+        }
+    }
+
+    private fun revealBackupStatus() {
+        if (isFinishing || isDestroyed || !::statusText.isInitialized || !::mainScroll.isInitialized) return
+        statusText.post {
+            if (!isFinishing && !isDestroyed && statusText.isShown) {
+                val bounds = android.graphics.Rect()
+                if (::cancelButton.isInitialized && cancelButton.isShown) {
+                    cancelButton.getDrawingRect(bounds)
+                    mainScroll.offsetDescendantRectToMyCoords(cancelButton, bounds)
+                    mainScroll.scrollTo(0, (bounds.top - mainScroll.paddingTop - dp(8)).coerceAtLeast(0))
+                } else {
+                    statusText.getDrawingRect(bounds)
+                    mainScroll.offsetDescendantRectToMyCoords(statusText, bounds)
+                    mainScroll.scrollTo(0, (bounds.top - mainScroll.paddingTop - dp(36)).coerceAtLeast(0))
+                }
+            }
+        }
     }
 
     private fun UsbMassStorageDevice.description() =
@@ -2709,37 +3170,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun createBackup(outputUri: Uri, device: UsbMassStorageDevice) {
-        val useGzip = backupCompressGzip
-        val title = getString(
-            if (useGzip) R.string.main_title_creating_compressed_backup
-            else R.string.main_title_creating_backup,
-        )
-        runIo(title) { token ->
-            UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
-                val output: OutputStream = requireNotNull(contentResolver.openOutputStream(outputUri)) {
-                    getString(R.string.main_error_open_backup_output)
-                }
-                output.use {
-                    BlockDeviceBackup(blockDevice).backup(
-                        output = it,
-                        compressGzip = useGzip,
-                        cancellationToken = token,
-                    ) { progress ->
-                        postProgress(
-                            getString(
-                                R.string.main_progress_backup,
-                                progress.percent,
-                                ByteFormatter.format(progress.bytesDone),
-                            ),
-                            progress.percent,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
     private fun cancelCurrentOperation() {
         val token = currentOperation
         if (token == null) {
@@ -2750,8 +3180,35 @@ class MainActivity : Activity() {
         }
     }
 
-    @SuppressLint("Wakelock", "WakelockTimeout")
     private fun runIo(title: String, work: (CancellationToken) -> Unit) {
+        runIoOperation(
+            title = title,
+            work = { token ->
+                work(token)
+                Unit
+            },
+        ) { outcome ->
+            when (outcome) {
+                is IoResult.Success -> {
+                    progressBar.progress = 100
+                    if (statusText.text.toString() == getString(R.string.main_status_started, title)) {
+                        statusText.text = getString(R.string.main_status_finished, title)
+                    }
+                }
+                IoResult.Cancelled -> setStatus(getString(R.string.main_status_cancelled, title))
+                is IoResult.Failure -> setStatus(
+                    getString(R.string.main_status_failed, title, LastErrorReport.userMessage(outcome.error)),
+                )
+            }
+        }
+    }
+
+    @SuppressLint("Wakelock", "WakelockTimeout")
+    private fun <T> runIoOperation(
+        title: String,
+        work: (CancellationToken) -> T,
+        onCompleted: (IoResult<T>) -> Unit,
+    ) {
         if (currentOperation != null) {
             setStatus(getString(R.string.main_status_another_operation_running))
             return
@@ -2763,24 +3220,25 @@ class MainActivity : Activity() {
         setProgressBarValue(0)
         setStatus(getString(R.string.main_status_started, title))
         Thread {
+            var outcome: IoResult<T> = IoResult.Failure(
+                IllegalStateException("Operation ended without a result."),
+            )
             try {
                 wakeLock.acquire()
-                work(token)
-                if (token.isCancelled) {
-                    postStatus(getString(R.string.main_status_cancelled, title))
-                } else {
-                    postFinished(title)
-                }
+                val value = work(token)
+                outcome = if (token.isCancelled) IoResult.Cancelled else IoResult.Success(value)
             } catch (_: OperationCancelledException) {
-                postStatus(getString(R.string.main_status_cancelled, title))
+                outcome = IoResult.Cancelled
             } catch (error: Throwable) {
                 LastErrorReport.write(this, title, error)
-                postStatus(getString(R.string.main_status_failed, title, LastErrorReport.userMessage(error)))
+                outcome = IoResult.Failure(error)
             } finally {
                 if (wakeLock.isHeld) wakeLock.release()
-                main.post {
-                    if (currentOperation === token) currentOperation = null
-                }
+            }
+            main.post {
+                if (currentOperation === token) currentOperation = null
+                if (isFinishing || isDestroyed) return@post
+                onCompleted(outcome)
             }
         }.start()
     }
@@ -2813,16 +3271,6 @@ class MainActivity : Activity() {
 
     private fun postStatus(message: String) {
         main.post { if (!isDestroyed) setStatus(message) }
-    }
-
-    private fun postFinished(title: String) {
-        main.post {
-            if (isDestroyed) return@post
-            progressBar.progress = 100
-            if (statusText.text.toString() == getString(R.string.main_status_started, title)) {
-                statusText.text = getString(R.string.main_status_finished, title)
-            }
-        }
     }
 
     private fun showMessage(title: String, message: String) {

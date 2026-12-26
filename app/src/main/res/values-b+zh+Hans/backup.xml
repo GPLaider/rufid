@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_format_iso">提取 ISO 卷 (.iso)</string>
+    <string name="backup_title_checking_usb">正在检查 USB 备份源</string>
+    <string name="backup_title_checking_iso">正在检查 USB 上的 ISO 卷</string>
+    <string name="backup_title_creating_iso">正在创建 ISO 卷 (.iso)</string>
+    <string name="backup_size_with_bytes">%1$s (%2$d B)</string>
+    <string name="backup_status_source_ready">%1$s 上的 USB 源已就绪。请选择备份保存位置。</string>
+    <string name="backup_status_iso_ready">%1$s 上的 ISO 卷已就绪。大小：%2$s。请选择保存位置。</string>
+    <string name="backup_error_check_failed">无法检查 %1$s：%2$s</string>
+    <string name="backup_error_usb_changed">%1$s 或 USB 权限已更改。请重新选择驱动器后再试。如果已选择文件，Android 可能留下空文件。</string>
+    <string name="backup_error_source_changed">写入前 %1$s 上的 USB 源已更改。未保存任何内容。如果已选择文件，Android 可能留下空文件。</string>
+    <string name="backup_iso_confirm_title">提取 ISO 卷？</string>
+    <string name="backup_iso_confirm_message">%1$s\n\n导出大小：%2$s\n文件：%3$s\n\n仅导出偏移 0 处受支持的 ISO 9660 卷。其他格式不会转换。卷外的填充、分区和尾部字节会被省略，因此 .iso 文件可能与驱动器完整内容不同。不保证可以启动。\n\n如需备份所有字节，请选择原始镜像 (.img) 或压缩 gzip 镜像 (.img.gz)。</string>
+    <string name="backup_action_choose_iso">选择保存位置</string>
+    <string name="backup_iso_unsupported_title">ISO 卷不可用</string>
+    <string name="backup_iso_unsupported_message">%1$s\n\n偏移 0 处未找到受支持的 ISO 9660 卷。未保存任何内容。\n\n如需备份整个 USB 驱动器，请选择原始镜像 (.img) 或压缩 gzip 镜像 (.img.gz)。</string>
+    <string name="backup_status_iso_unsupported">%1$s 上没有受支持的 ISO 9660 卷。未保存任何内容。</string>
+    <string name="backup_status_cancelled_clean">备份已取消。未保存任何内容。</string>
+    <string name="backup_status_cancelled_incomplete">备份已取消。%1$s 可能不完整。</string>
+    <string name="backup_status_picker_expired">备份请求已过期。未写入任何数据。Android 可能在所选位置留下空文件。请重新选择备份格式。</string>
+    <string name="backup_status_no_document">未选择文件。未保存任何内容。</string>
+    <string name="backup_status_backup_saved">%1$s 的备份已保存到 %2$s。</string>
+    <string name="backup_status_iso_saved">%1$s 的 ISO 卷已保存到 %2$s。大小：%3$s。</string>
+    <string name="backup_error_failed_incomplete">%1$s 备份失败：%2$s。%3$s 可能为空或不完整。</string>
+    <string name="backup_error_failed_no_write">%1$s 备份失败：%2$s。未保存任何内容。文件选择器可能留下空文件。</string>
+    <string name="backup_error_picker_failed">无法为 %1$s 打开文件选择器：%2$s。未保存任何内容。</string>
+</resources>
