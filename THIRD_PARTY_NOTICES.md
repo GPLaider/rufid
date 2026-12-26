@@ -4,9 +4,13 @@ Rufid is licensed under the GNU General Public License version 3 or later (GPL-3
 The full license text is in `LICENSE` and in the APK at `assets/licenses/GPL-3.0.txt`.
 Rufid and bundled components are provided without warranty, express or implied.
 
-Corresponding source for a Rufid release is published at
+For builds made by the current release workflow, visit
 https://github.com/GPLaider/rufid/releases
-The release assets for the tag matching the packaged app version contain the application source, local patches, build scripts, and upstream source references.
+Pick the tag matching the installed Rufid version.
+`Rufid-v<version>-source.tar.gz` contains application source, local patches, build scripts, and pinned upstream native inputs in `upstream/` including UEFI:NTFS/GNU-EFI, NTFS-3G, wimlib, the Android 7-Zip-JBinding fork and FreeDOS kernel/FreeCOM source zips.
+Build toolchains including OpenWatcom are separate prerequisites.
+`scripts/payloads/package-release-source.sh` creates source companions.
+For source access to prior versions, also see each matching tag and `payloads/payloads.lock`.
 
 ## libusboid
 
@@ -31,6 +35,8 @@ Corresponding source is the vendored `vendor/libusboid/` tree and the upstream U
 The Kotlin standard library is packaged in the APK under the Apache License 2.0.
 
 License text https://www.apache.org/licenses/LICENSE-2.0
+
+Embedded license text `assets/licenses/Apache-2.0.txt`
 
 Source https://github.com/JetBrains/kotlin
 
@@ -80,7 +86,7 @@ GNU-EFI is the uefi-ntfs submodule pinned at commit `8a45cdb08cfb9653fc5a2fb6594
 
 GNU-EFI uses multiple licenses per file.
 The root `LICENSE` in `payloads/sources/uefi-ntfs/gnu-efi/` assigns GPL-2.0-or-later or BSD-3-Clause to the top, apps, gnuefi, docs, and licenses directories and BSD-3-Clause to the inc and lib directories.
-It notes LGPL-2.1-or-later terms for `inc/subst/elf.h` under LGPL-3.0-or-later and GPL-3.0-or-later and GPL-2.0-or-later terms for the tests, .vs, and .github directories.
+See `gnu-efi-LICENSE.txt` for authoritative file-specific terms, including the special case for `inc/subst/elf.h`.
 EDK II derived code is noted as BSD-3-Clause-Patent in `licenses/LICENSE.edk2`.
 
 Staged files under `assets/licenses/` are `gnu-efi-LICENSE.txt`, `gnu-efi-LICENSE-BSD-3-Clause.txt`, `gnu-efi-LICENSE-GPL-2.0-or-later.txt`, `gnu-efi-LICENSE-GPL-3.0-or-later.txt`, `gnu-efi-LICENSE-LGPL-3.0-or-later.txt`, `gnu-efi-LICENSE-edk2.txt`, and `gnu-efi-LICENSE-efilib.txt`.
@@ -131,6 +137,8 @@ Corresponding source is wimlib at the URL and pinned revision above, `app/src/ma
 Upstream Java and native source https://github.com/borisbrodski/sevenzipjbinding.git at commit `85d4923741aa85a5c90a6f69c1207c172a49ffa4`
 
 Upstream Android fork https://github.com/omicronapps/7-Zip-JBinding-4Android.git at tag `Release-16.02-2.03` and commit `875f38aac441f41e6eb693177e020e97971dca97`
+
+The separate `sevenzipjbinding` checkout is fetched during the build but is unused. The Android fork is the actual source input.
 
 Rufid builds the Android native library and AAR from the pinned Android fork with `scripts/payloads/build-sevenzipjbinding-android.sh`.
 Local changes in the build script update the Android Gradle Plugin from `8.11.2` to `8.13.2`, set `compileSdkVersion` and `targetSdkVersion` to `36`, set `ndkVersion` from the installed NDK, write `local.properties`, and remove RAR and unRAR native source entries from `sevenzipjbinding/CMakeLists.txt` before building.

@@ -115,6 +115,9 @@ mkdir -p "$UPSTREAM/7-Zip-JBinding-4Android"
 git -C "$SEVENZIP_ANDROID" archive --format=tar HEAD -- . \
   ':(exclude)gradle/wrapper/gradle-wrapper.jar' \
   ':(exclude)sevenzipjbinding/src/androidTest' \
+  ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/check/test' \
+  ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/contrib/gzip-like_CLI_wrapper_for_7z/check/files.tar' \
+  ':(exclude)sevenzipjbinding/src/main/cpp/test/JavaTests/lib' \
   | tar -xf - -C "$UPSTREAM/7-Zip-JBinding-4Android"
 
 mkdir -p "$UPSTREAM/freedos/BASE__freecom/SOURCE/FREECOM"
@@ -126,20 +129,37 @@ cp -- "$KERNEL_SRC" "$UPSTREAM/freedos/$KERNEL_REL"
 cat > "$UPSTREAM/README.txt" <<EOF
 Rufid release source package
 
-Upstream source commits recorded in this package:
+This package contains pinned upstream source trees for inspection and local
+modification. The scripts in this repository fetch the pinned repositories and
+apply local changes during staging. To build a modified version, apply your
+changes in the staging scripts or the source trees they use.
+
+Upstream source commits recorded in this package
 UEFI_NTFS=$UEFI_COMMIT
 GNU_EFI=$GNU_EFI_COMMIT (gitlink from uefi-ntfs)
 WIMLIB=$WIMLIB_COMMIT
 NTFS3G=$NTFS3G_COMMIT
 SEVENZIP_JBINDING_ANDROID=$SEVENZIP_ANDROID_COMMIT
 
-FreeDOS source input archives copied from payloads/out/source-provenance/freedos/source-tree:
+FreeDOS source input archives copied from payloads/out/source-provenance/freedos/source-tree
 upstream/freedos/$FREECOM_REL sha256=$FREECOM_SHA256
 upstream/freedos/$KERNEL_REL sha256=$KERNEL_SHA256
 
-The files under upstream/ are pristine pinned upstream inputs. Local patches are
-reapplied by the repository's scripts when building payloads; do not modify these
-archive copies to carry local changes.
+The files under upstream/ are unmodified copies of the pinned original
+repositories. Read payloads/payloads.lock for the authoritative pinned
+repositories and commit references.
+
+The 7-Zip-JBinding-4Android reference tree omits selected non-runtime subsets.
+Unmodified upstream files remain in place for the other inputs. The omitted
+paths are
+gradle/wrapper/gradle-wrapper.jar
+sevenzipjbinding/src/androidTest
+sevenzipjbinding/src/main/cpp/p7zip/check/test (upstream test binary and data files)
+sevenzipjbinding/src/main/cpp/p7zip/contrib/gzip-like_CLI_wrapper_for_7z/check/files.tar (upstream test archive)
+sevenzipjbinding/src/main/cpp/test/JavaTests/lib (prebuilt jars used only by legacy native tests)
+
+The Android fork contains upstream RAR-related sources but the build removes
+those CMake entries.
 
 Build-only OpenWatcom and the unused separate sevenzipjbinding source are referenced
 by payloads/payloads.lock but are not included in this archive.
