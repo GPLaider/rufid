@@ -132,7 +132,6 @@
     <string name="main_status_select_windows_iso_candidate">Сначала выберите подходящий ISO Windows.</string>
     <string name="main_status_select_archive_or_image">Сначала выберите архив или образ.</string>
     <string name="main_status_select_archive_first">Сначала выберите архив ZIP или 7z.</string>
-    <string name="main_error_invalid_sha256">Неверная контрольная сумма SHA-256.</string>
     <string name="main_no_error_report">Локальный отчёт об ошибках ещё не сохранён.</string>
     <string name="main_title_last_error_report">Последний отчёт об ошибках</string>
 
@@ -288,7 +287,7 @@
     <string name="main_status_read_benchmark">Результат теста чтения: %1$s/s, объём %2$s.</string>
 
     <string name="main_download_confirm_title">Скачать и перезаписать USB?</string>
-    <string name="main_download_confirm_message">Данные с URL записываются напрямую в %1$s.</string>
+    <string name="main_download_confirm_message">Скачанный образ записывается прямо в %1$s. Данные на диске будут стёрты.</string>
     <string name="main_action_download_url_to_usb">Скачать URL напрямую на USB</string>
     <string name="main_title_direct_download">Прямая загрузка</string>
     <string name="main_progress_download_write">Загрузка и запись: %1$d%% (%2$s)</string>

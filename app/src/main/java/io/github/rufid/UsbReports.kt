@@ -61,13 +61,25 @@ internal class VerifiedRate(private val started: Long) {
         elapsed = (now - started).coerceAtLeast(1L)
     }
 
-    fun overall(now: Long): String {
+    data class Confirmed(val bytes: Long, val elapsedNanos: Long, val mibPerSecond: Double)
+    data class Overall(val bytes: Long, val durationNanos: Long, val mibPerSecond: Double)
+
+    fun overallDetails(now: Long): Overall {
         val duration = (now - started).coerceAtLeast(elapsed).coerceAtLeast(1L)
-        return String.format(Locale.US, "Total %.2f s · %.2f MiB/s including both passes",
-            duration / 1.0e9, bytes * 1.0e9 / duration / 1048576.0)
+        return Overall(bytes, duration, bytes * 1.0e9 / duration / 1048576.0)
     }
 
-    fun summary(): String = if (bytes == 0L) "0 bytes confirmed" else
-        String.format(Locale.US, "%.2f MiB/s · %.2f s · %d bytes", bytes * 1.0e9 / elapsed / 1048576.0,
-            elapsed / 1.0e9, bytes)
+    fun overall(now: Long): String {
+        val overall = overallDetails(now)
+        return String.format(Locale.US, "Total %.2f s · %.2f MiB/s including both passes",
+            overall.durationNanos / 1.0e9, overall.mibPerSecond)
+    }
+
+    fun confirmed(): Confirmed? = if (bytes == 0L) null else
+        Confirmed(bytes, elapsed, bytes * 1.0e9 / elapsed / 1048576.0)
+
+    fun summary(): String = confirmed()?.let {
+        String.format(Locale.US, "%.2f MiB/s · %.2f s · %d bytes",
+            it.mibPerSecond, it.elapsedNanos / 1.0e9, it.bytes)
+    } ?: "0 bytes confirmed"
 }

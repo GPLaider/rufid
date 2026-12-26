@@ -132,7 +132,6 @@
     <string name="main_status_select_windows_iso_candidate">请先选择候选 Windows ISO。</string>
     <string name="main_status_select_archive_or_image">请先选择压缩包或镜像。</string>
     <string name="main_status_select_archive_first">请先选择 ZIP 或 7z 压缩包。</string>
-    <string name="main_error_invalid_sha256">SHA-256 校验值无效。</string>
     <string name="main_no_error_report">尚未保存本地错误报告。</string>
     <string name="main_title_last_error_report">上次错误报告</string>
 
@@ -288,7 +287,7 @@
     <string name="main_status_read_benchmark">读取基准测试：%1$s/s，共 %2$s。</string>
 
     <string name="main_download_confirm_title">下载并覆盖 USB？</string>
-    <string name="main_download_confirm_message">这会直接从该 URL 读取数据并写入 %1$s。</string>
+    <string name="main_download_confirm_message">下载的镜像会直接写入 %1$s。驱动器上的现有数据将被清除。</string>
     <string name="main_action_download_url_to_usb">将 URL 直接下载到 USB</string>
     <string name="main_title_direct_download">直链下载</string>
     <string name="main_progress_download_write">下载/写入：%1$d%% (%2$s)</string>

@@ -132,7 +132,6 @@
     <string name="main_status_select_windows_iso_candidate">Select a Windows ISO candidate first.</string>
     <string name="main_status_select_archive_or_image">Select an archive or image first.</string>
     <string name="main_status_select_archive_first">Select a ZIP or 7z archive first.</string>
-    <string name="main_error_invalid_sha256">Invalid SHA-256 checksum.</string>
     <string name="main_no_error_report">No local error report has been saved yet.</string>
     <string name="main_title_last_error_report">Last error report</string>
 
@@ -288,7 +287,7 @@
     <string name="main_status_read_benchmark">Read benchmark: %1$s/s over %2$s.</string>
 
     <string name="main_download_confirm_title">Download and overwrite USB?</string>
-    <string name="main_download_confirm_message">This streams the URL directly to %1$s.</string>
+    <string name="main_download_confirm_message">This writes the downloaded image directly to %1$s. Existing data on the drive is erased.</string>
     <string name="main_action_download_url_to_usb">Download URL directly to USB</string>
     <string name="main_title_direct_download">Direct download</string>
     <string name="main_progress_download_write">Download/write: %1$d%% (%2$s)</string>

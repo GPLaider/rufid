@@ -132,7 +132,6 @@
     <string name="main_status_select_windows_iso_candidate">먼저 Windows ISO 후보를 선택하세요.</string>
     <string name="main_status_select_archive_or_image">먼저 압축 파일 또는 이미지를 선택하세요.</string>
     <string name="main_status_select_archive_first">먼저 ZIP 또는 7z 압축 파일을 선택하세요.</string>
-    <string name="main_error_invalid_sha256">SHA-256 체크섬이 올바르지 않습니다.</string>
     <string name="main_no_error_report">아직 저장된 로컬 오류 보고서가 없습니다.</string>
     <string name="main_title_last_error_report">최근 오류 보고서</string>
 
@@ -288,7 +287,7 @@
     <string name="main_status_read_benchmark">읽기 벤치마크: %2$s 기준 %1$s/s.</string>
 
     <string name="main_download_confirm_title">다운로드하고 USB를 덮어쓸까요?</string>
-    <string name="main_download_confirm_message">URL에서 %1$s로 데이터를 바로 받아 씁니다.</string>
+    <string name="main_download_confirm_message">다운로드한 이미지를 %1$s에 바로 씁니다. 드라이브에 있던 데이터가 지워집니다.</string>
     <string name="main_action_download_url_to_usb">URL을 USB로 직접 다운로드</string>
     <string name="main_title_direct_download">직접 다운로드</string>
     <string name="main_progress_download_write">다운로드/쓰기: %1$d%% (%2$s)</string>

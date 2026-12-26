@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sizes_unknown_size">Размер неизвестен</string>
+    <string name="sizes_exact_image_size">%1$s\nТочный размер: %2$d B</string>
+    <string name="sizes_direct_image_requirement">Для режима Direct нужен несжатый образ RAW с известным размером не менее %1$d MiB.</string>
+    <string name="sizes_large_write_image_requirement">Для записи блоками по 8 MiB нужен образ RAW с известным размером не менее %1$d MiB.</string>
+    <string name="sizes_provider_size_unknown">Поставщик файла не сообщил размер.</string>
+    <string name="sizes_image_missing">Не хватает: %1$d B</string>
+    <string name="sizes_rate_summary">%1$s MiB/s · %2$s s · Подтверждено: %3$d B</string>
+    <string name="sizes_rate_none_confirmed">Подтверждено: 0 B</string>
+    <string name="sizes_rate_overall">Всего %1$s s · %2$s MiB/s с учётом обоих проходов</string>
+</resources>

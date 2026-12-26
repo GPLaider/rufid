@@ -125,7 +125,6 @@
     <string name="main_status_select_windows_iso_candidate">Selecciona primero una ISO candidata de Windows.</string>
     <string name="main_status_select_archive_or_image">Selecciona primero un archivo comprimido o una imagen.</string>
     <string name="main_status_select_archive_first">Selecciona primero un archivo comprimido ZIP o 7z.</string>
-    <string name="main_error_invalid_sha256">Suma de comprobación SHA-256 no válida.</string>
     <string name="main_no_error_report">Aún no se guardó ningún informe de error local.</string>
     <string name="main_title_last_error_report">Último informe de error</string>
     <string name="main_dialog_ok">OK</string>
@@ -267,7 +266,7 @@
     <string name="main_progress_benchmark">Prueba de velocidad: %1$d%% leído</string>
     <string name="main_status_read_benchmark">Prueba de velocidad de lectura: %1$s/s en %2$s.</string>
     <string name="main_download_confirm_title">¿Descargar y sobrescribir la unidad USB?</string>
-    <string name="main_download_confirm_message">Esto descarga la URL directamente en %1$s.</string>
+    <string name="main_download_confirm_message">La imagen descargada se escribe directamente en %1$s. Los datos del disco se borrarán.</string>
     <string name="main_action_download_url_to_usb">Descargar URL directamente en la unidad USB</string>
     <string name="main_title_direct_download">Descarga directa</string>
     <string name="main_progress_download_write">Descarga/grabación: %1$d%% (%2$s)</string>

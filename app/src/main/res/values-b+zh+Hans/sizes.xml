@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sizes_unknown_size">大小未知</string>
+    <string name="sizes_exact_image_size">%1$s\n精确大小：%2$d B</string>
+    <string name="sizes_direct_image_requirement">Direct 模式需要大小已知的未压缩 RAW 镜像，至少为 %1$d MiB。</string>
+    <string name="sizes_large_write_image_requirement">8 MiB 写入需要大小已知的 RAW 镜像，至少为 %1$d MiB。</string>
+    <string name="sizes_provider_size_unknown">文件提供程序未报告大小。</string>
+    <string name="sizes_image_missing">缺少：%1$d B</string>
+    <string name="sizes_rate_summary">%1$s MiB/s · %2$s s · 已确认：%3$d B</string>
+    <string name="sizes_rate_none_confirmed">已确认：0 B</string>
+    <string name="sizes_rate_overall">总计 %1$s s · %2$s MiB/s（含写入和校验两遍）</string>
+</resources>

@@ -1092,7 +1092,7 @@ class MainActivity : Activity() {
                         append(getString(
                             R.string.main_image_meta,
                             kind.uiName(),
-                            ByteFormatter.imageSize(image.size),
+                            localizedImageSize(image.size),
                         ))
                         if (kind == ImageKind.Iso || kind == ImageKind.WindowsIsoCandidate) {
                             appendLine()
@@ -1723,7 +1723,7 @@ class MainActivity : Activity() {
         val peak = if (mode == IsoWriteMode.RawImage) peakBytes else 0
         val extended = mode == IsoWriteMode.RawImage && extendedReadback
         val largeWrites = extended && largeWriteBatch
-        ByteFormatter.imageSizeIssue(image.size, direct = peak == 4194304, largeWrites = largeWrites)?.let { reason ->
+        localizedImageSizeIssue(image.size, direct = peak == 4194304, largeWrites = largeWrites)?.let { reason ->
             setStatus(reason)
             // START can be below the status panel on small displays.
             statusText.post {
@@ -1942,6 +1942,47 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun localizedImageSize(bytes: Long): String = when (val text = ByteFormatter.imageSizeText(bytes)) {
+        ByteFormatter.ImageSizeText.Unknown -> getString(R.string.sizes_unknown_size)
+        is ByteFormatter.ImageSizeText.Bytes -> text.exactBytes?.let {
+            getString(R.string.sizes_exact_image_size, text.formatted, it)
+        } ?: text.formatted
+    }
+
+    private fun localizedImageSizeIssue(bytes: Long, direct: Boolean, largeWrites: Boolean): String? {
+        val issue = ByteFormatter.imageSizeIssueDetail(bytes, direct, largeWrites) ?: return null
+        val requirement = getString(
+            if (issue.direct) R.string.sizes_direct_image_requirement
+            else R.string.sizes_large_write_image_requirement,
+            issue.minimumMebibytes,
+        )
+        val detail = when (issue) {
+            is ByteFormatter.ImageSizeIssue.UnknownSize -> getString(R.string.sizes_provider_size_unknown)
+            is ByteFormatter.ImageSizeIssue.TooSmall ->
+                getString(R.string.sizes_image_missing, issue.missingBytes)
+        }
+        return "$requirement $detail"
+    }
+
+    private fun localizedRateSummary(rate: VerifiedRate): String {
+        val confirmed = rate.confirmed() ?: return getString(R.string.sizes_rate_none_confirmed)
+        return getString(
+            R.string.sizes_rate_summary,
+            String.format(java.util.Locale.US, "%.2f", confirmed.mibPerSecond),
+            String.format(java.util.Locale.US, "%.2f", confirmed.elapsedNanos / 1.0e9),
+            confirmed.bytes,
+        )
+    }
+
+    private fun localizedRateOverall(rate: VerifiedRate, now: Long): String {
+        val overall = rate.overallDetails(now)
+        return getString(
+            R.string.sizes_rate_overall,
+            String.format(java.util.Locale.US, "%.2f", overall.durationNanos / 1.0e9),
+            String.format(java.util.Locale.US, "%.2f", overall.mibPerSecond),
+        )
+    }
+
     private fun writeRawImage(
         image: AndroidUriImageSource,
         device: UsbMassStorageDevice,
@@ -1982,7 +2023,7 @@ class MainActivity : Activity() {
                     else -> progress.percent / 2
                 }
                 postProgress(
-                    getString(R.string.main_progress_raw_write, label, stage, done, rate.summary()),
+                    getString(R.string.main_progress_raw_write, label, stage, done, this@MainActivity.localizedRateSummary(rate)),
                     percent,
                 )
                 if (extraVerify && progress.phase == Progress.Phase.Finished) {
@@ -1997,13 +2038,13 @@ class MainActivity : Activity() {
                 if (extraVerify) R.string.main_outcome_passed_full
                 else R.string.main_outcome_passed_batch,
             )
-            if (extraVerify) total = "\n${rate.overall(System.nanoTime())}"
+            if (extraVerify) total = "\n${this@MainActivity.localizedRateOverall(rate, System.nanoTime())}"
             postStatus(
                 getString(
                     R.string.main_status_raw_result,
                     label,
                     outcome,
-                    rate.summary(),
+                    this@MainActivity.localizedRateSummary(rate),
                     total,
                     usb.sourceObservation(),
                 ),
@@ -2016,7 +2057,7 @@ class MainActivity : Activity() {
                 R.string.main_report_raw_log,
                 label,
                 outcome,
-                rate.summary(),
+                this@MainActivity.localizedRateSummary(rate),
                 total,
                 usb.blockSize,
                 usb.outLimit / 1024,
@@ -2286,7 +2327,10 @@ class MainActivity : Activity() {
                         }
                         val outcome = if (result.matched) {
                             rate.update(result.checkedBytes, System.nanoTime())
-                            getString(R.string.main_outcome_matched, rate.summary())
+                            this@MainActivity.getString(
+                                R.string.main_outcome_matched,
+                                this@MainActivity.localizedRateSummary(rate),
+                            )
                         } else {
                             val offset = checkNotNull(result.mismatchOffset)
                             getString(R.string.main_outcome_mismatch, offset, offset / blockDevice.blockSize)
