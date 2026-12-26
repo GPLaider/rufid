@@ -36,8 +36,9 @@ Captured from a Samsung Z Flip test device in dark mode.
   - Raw ISO/IMG and `.img.gz` writes use [libusboid](vendor/libusboid/) to read back each batch. A second pass against the source is on by default and required for extended modes.
   - `READ CHECK` compares reads without writing to the drive. Start with Adaptive. Peak and Direct are experimental on Android 9 and later. A successful read check cannot establish write compatibility.
   - Windows installer ISO extraction to FAT32 (with source-built wimlib `install.wim` splitting) or NTFS MBR/GPT with UEFI:NTFS, plus optional `autounattend.xml` Setup customizations (hardware requirement bypass, online MS account bypass, auto-BitLocker disable, privacy prompt skip).
-  - Direct URL-to-USB streaming with expected SHA-256 verification and automatic official checksum manifest lookup across Linux and rescue ISO entries.
-  - Packaged source-built FreeDOS write mode and raw/gzip (`.img` / `.img.gz`) whole-device backup.
+  - Direct URL-to-USB streaming with SHA-256 verification. The official ISO picker uses direct download links and SHA-256 lookup only for Ubuntu Desktop and Linux Mint Cinnamon. Other entries open the publisher's page in the browser, and the page itself is not sent to the USB drive.
+  - Packaged source-built FreeDOS write mode and raw/gzip (`.img` / `.img.gz`) backup of the entire USB drive. Rufid can also export a supported ISO 9660 volume that starts at offset zero of the drive to an `.iso` file through the Android picker. This read-only export copies only the declared volume length, so trailing data, padding, and later partitions are excluded. It cannot convert ordinary USB files into an ISO, and complex hybrid layouts may be rejected. The exported file may differ from the original or fail to boot; choose `.img` or `.img.gz` to back up the entire USB drive. Incomplete reads stop the export, and cancelling or interrupting a save can leave an empty or partial file.
+  - WIM and NTFS native libraries are aligned for Android 16 KiB memory pages. EFI timestamps are reproducible, and the UEFI:NTFS helper is built from source and unsigned. Secure Boot compatibility is not verified.
 - **Format & Integrity (`FORMAT` tab)**:
   - Guarded single-partition formatting (FAT16, FAT32, exFAT, and NTFS on MBR or GPT) and dual-partition layout creation with post-write metadata verification.
   - Destructive `F3`-style fake-capacity detection (quick boundary probe with binary search and full sequential scan) plus one-click formatting capped to verified real usable capacity.
@@ -53,6 +54,7 @@ Captured from a Samsung Z Flip test device in dark mode.
 - **General**:
   - ZIP and source-built 7-Zip-JBinding archive extraction to a selected Android folder.
   - Local last-error report with no network crash upload and system light/dark mode UI.
+  - Android interface in English, Korean, Russian, Simplified Chinese, and Spanish. The default follows the system language, and you can switch at the top of the app or through Android 13+ per-app language settings. Strings are stored offline in the app, with no translation service at runtime. Diagnostics and technical logs may stay in English.
 
 ## Safety Model
 
@@ -86,6 +88,8 @@ See [PAYLOAD_SUPPLY_CHAIN.md](PAYLOAD_SUPPLY_CHAIN.md), [payloads/README.md](pay
 ## Build From Source
 
 Building requires JDK 21, Android SDK platform/build-tools 36, and Gradle 8.14.3.
+
+Find releases built with this workflow at https://github.com/GPLaider/rufid/releases. The `Rufid-v1.1.0-source.tar.gz` archive contains the app and pinned source inputs, including patches, build scripts, and the FreeDOS source ZIPs. Its `.sha256` file verifies archive integrity. Toolchains are obtained separately, and the source bundle is not a preinstalled build environment. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party notices.
 
 Full Android verification:
 
@@ -126,6 +130,8 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [Security policy](SECURITY.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Virtual Windows boot validation](docs/VIRTUAL_BOOT_VALIDATION.md)
+- [Translation guide](docs/TRANSLATING.md)
+- [Release notes v1.1.0](release-notes-v1.1.0.md)
 - [Release notes v1.0.0](release-notes-v1.0.0.md)
 - [Release notes v0.3.0](release-notes-v0.3.0.md)
 - [Release notes v0.2.1](release-notes-v0.2.1.md)
@@ -137,7 +143,7 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 - Package: `io.github.rufid`
 - App name: `Rufid`
-- Version: `1.0.0`
+- Version: `1.1.0`
 - Minimum Android SDK: 24
 - Target Android SDK: 36
 - License: `GPL-3.0-or-later`

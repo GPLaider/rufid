@@ -1,0 +1,5 @@
+Choose English, Korean, Russian, Simplified Chinese or Spanish at the top of the app. Rufid follows your device language by default.
+
+You can now export an ISO 9660 volume that starts at the beginning of a USB drive. The .iso file excludes data outside the volume and may not boot. For a full backup, choose .img or .img.gz.
+
+The WIM and NTFS libraries now support Android devices with 16 KiB memory pages.

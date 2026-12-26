@@ -1,0 +1,3 @@
+Puedes elegir español, inglés, coreano, ruso o chino simplificado en la parte superior de la pantalla. Por defecto, Rufid usa el idioma del dispositivo.
+
+Ahora puedes guardar en un archivo .iso un volumen ISO 9660 que empiece al inicio de la unidad USB. El archivo excluye los datos que quedan fuera del volumen y puede que no arranque. Para hacer una copia completa, elige .img o .img.gz.
