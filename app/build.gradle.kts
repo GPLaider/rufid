@@ -51,8 +51,26 @@ val robolectricSdkCoords = listOf(
     "org.robolectric:android-all-instrumented:11-robolectric-6757853-i7",
     "org.robolectric:android-all-instrumented:13-robolectric-9030017-i7",
     "org.robolectric:android-all-instrumented:14-robolectric-10818077-i7",
-    "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+    "org.robolectric:android-all-instrumented:16-robolectric-13921718-2-i7",
 )
+val expectedRobolectricReleases = mapOf(
+    "8.1.0" to 27,
+    "11" to 30,
+    "13" to 33,
+    "14" to 34,
+    "16" to 36,
+)
+val actualRobolectricReleases = robolectricSdkCoords.map { coord ->
+    coord.substringAfterLast(':').substringBefore("-robolectric-")
+}
+val expectedRobolectricLabels = expectedRobolectricReleases.entries.joinToString { (release, api) ->
+    "API $api ($release)"
+}
+check(actualRobolectricReleases.size == expectedRobolectricReleases.size &&
+    actualRobolectricReleases.toSet() == expectedRobolectricReleases.keys) {
+    "Pinned Robolectric SDK fixtures must contain exactly one each of $expectedRobolectricLabels. " +
+        "A Robolectric update must be paired with its DefaultSdkProvider mapping. Found $actualRobolectricReleases."
+}
 val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
 val prepareRobolectricSdks by tasks.registering(Sync::class) {
     // Resolve each SDK version in its own detached configuration so Gradle does not conflict-resolve them down to the highest version.
@@ -144,7 +162,7 @@ kotlin {
 dependencies {
     implementation(project(":libusboid-android"))
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     val sevenZipAar = rootProject.layout.projectDirectory.file("payloads/out/aar/sevenzipjbinding.aar").asFile

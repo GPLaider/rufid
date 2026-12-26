@@ -14,7 +14,7 @@ An incomplete read stops the export. Cancelling or interrupting a save can leave
 
 ## Official ISO picker
 
-Only Ubuntu Desktop and Linux Mint Cinnamon use direct download links with SHA-256 lookup. Other entries open the publisher's page in the browser, and the page itself is not sent to the USB drive. Direct URL streaming rejects HTML responses, and SHA-256 verification happens after writing to the USB drive.
+Only Ubuntu Desktop and Linux Mint Cinnamon use direct download links with SHA-256 lookup. Other entries open the publisher's page in the browser, and the page itself is not sent to the USB drive. Direct URL streaming refuses partial HTTP responses as well as HTML responses. SHA-256 compares the downloaded stream after writing to the USB drive.
 
 ## WIM and NTFS
 

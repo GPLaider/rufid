@@ -48,7 +48,7 @@ Corresponding source is the upstream URL above.
 - JetBrains annotations, packaged through Kotlin runtime metadata
 - Android Gradle Plugin
 - JUnit 4.13.2, test only and not packaged in the app APK
-- Robolectric 4.16.1, test only and not packaged in the app APK
+- Robolectric 4.18.1, test only and not packaged in the app APK
 - AndroidX Test libraries, test only and not packaged in the app APK
 - Python Pillow, build host only for artwork resizing
 
