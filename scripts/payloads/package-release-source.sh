@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: $0 <tag>" >&2
+  exit 2
+fi
+
+TAG="$1"
+if [[ ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  echo "Invalid tag: $TAG" >&2
+  exit 2
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+PAYLOAD_ROOT="$PROJECT_ROOT/payloads"
+LOCK_FILE="$PAYLOAD_ROOT/payloads.lock"
+
+if [[ ! -f "$LOCK_FILE" ]]; then
+  echo "Missing lock file: $LOCK_FILE" >&2
+  exit 1
+fi
+
+# shellcheck disable=SC1090
+source "$LOCK_FILE"
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+verify_source() {
+  local name="$1"
+  local repo="$2"
+  local pin="$3"
+
+  [[ -e "$repo/.git" ]] || fail "Missing cloned repository for $name: $repo"
+
+  local head expected
+  head="$(git -C "$repo" rev-parse --verify HEAD)"
+  expected="$(git -C "$repo" rev-parse --verify "${pin}^{commit}")"
+  if [[ "$head" != "$expected" ]]; then
+    fail "Commit mismatch for $name: HEAD=$head expected=$expected pin=$pin"
+  fi
+}
+
+sha256_file() {
+  sha256sum "$1" | awk '{print $1}'
+}
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+ROOT_NAME="Rufid-${TAG}"
+STAGE="$TMP_DIR/$ROOT_NAME"
+mkdir -p "$STAGE"
+
+ROOT_ARCHIVE="$PROJECT_ROOT/Rufid-${TAG}-source.tar.gz"
+ROOT_CHECKSUM="${ROOT_ARCHIVE}.sha256"
+
+S="$PAYLOAD_ROOT/sources"
+UEFI="$S/uefi-ntfs"
+GNU_EFI="$UEFI/gnu-efi"
+WIMLIB="$S/wimlib"
+NTFS3G="$S/ntfs-3g"
+SEVENZIP_ANDROID="$S/7-Zip-JBinding-4Android"
+FREEDOS_TREE="$PAYLOAD_ROOT/out/source-provenance/freedos/source-tree"
+
+verify_source uefi-ntfs "$UEFI" "$UEFI_NTFS_REF"
+verify_source wimlib "$WIMLIB" "$WIMLIB_REF"
+verify_source ntfs-3g "$NTFS3G" "$NTFS3G_REF"
+verify_source 7-Zip-JBinding-4Android "$SEVENZIP_ANDROID" "$SEVENZIP_JBINDING_ANDROID_REF"
+
+gitlink="$(git -C "$UEFI" ls-tree HEAD gnu-efi)"
+read -r gitlink_mode gitlink_type gitlink_commit gitlink_path <<<"$gitlink"
+if [[ "$gitlink_mode" != "160000" || "$gitlink_type" != "commit" || "$gitlink_path" != "gnu-efi" ]]; then
+  fail "Unexpected gnu-efi gitlink in uefi-ntfs: $gitlink"
+fi
+verify_source gnu-efi "$GNU_EFI" "$gitlink_commit"
+
+UEFI_COMMIT="$(git -C "$UEFI" rev-parse HEAD)"
+GNU_EFI_COMMIT="$(git -C "$GNU_EFI" rev-parse HEAD)"
+WIMLIB_COMMIT="$(git -C "$WIMLIB" rev-parse HEAD)"
+NTFS3G_COMMIT="$(git -C "$NTFS3G" rev-parse HEAD)"
+SEVENZIP_ANDROID_COMMIT="$(git -C "$SEVENZIP_ANDROID" rev-parse HEAD)"
+
+FREECOM_REL="BASE__freecom/SOURCE/FREECOM/SOURCES.ZIP"
+KERNEL_REL="BASE__kernel/SOURCE/KERNEL/SOURCES.ZIP"
+FREECOM_SRC="$FREEDOS_TREE/$FREECOM_REL"
+KERNEL_SRC="$FREEDOS_TREE/$KERNEL_REL"
+[[ -s "$FREECOM_SRC" ]] || fail "Missing or empty FreeCOM source archive: $FREECOM_SRC"
+[[ -s "$KERNEL_SRC" ]] || fail "Missing or empty FreeDOS kernel source archive: $KERNEL_SRC"
+FREECOM_SHA256="$(sha256_file "$FREECOM_SRC")"
+KERNEL_SHA256="$(sha256_file "$KERNEL_SRC")"
+
+UPSTREAM="$STAGE/upstream"
+mkdir -p "$UPSTREAM"
+
+git -C "$PROJECT_ROOT" archive --format=tar HEAD | tar -xf - -C "$STAGE"
+
+mkdir -p "$UPSTREAM/uefi-ntfs"
+git -C "$UEFI" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/uefi-ntfs"
+
+mkdir -p "$UPSTREAM/uefi-ntfs/gnu-efi"
+git -C "$GNU_EFI" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/uefi-ntfs/gnu-efi"
+
+mkdir -p "$UPSTREAM/wimlib"
+git -C "$WIMLIB" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/wimlib"
+
+mkdir -p "$UPSTREAM/ntfs-3g"
+git -C "$NTFS3G" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/ntfs-3g"
+
+mkdir -p "$UPSTREAM/7-Zip-JBinding-4Android"
+git -C "$SEVENZIP_ANDROID" archive --format=tar HEAD -- . \
+  ':(exclude)gradle/wrapper/gradle-wrapper.jar' \
+  ':(exclude)sevenzipjbinding/src/androidTest' \
+  | tar -xf - -C "$UPSTREAM/7-Zip-JBinding-4Android"
+
+mkdir -p "$UPSTREAM/freedos/BASE__freecom/SOURCE/FREECOM"
+cp -- "$FREECOM_SRC" "$UPSTREAM/freedos/$FREECOM_REL"
+
+mkdir -p "$UPSTREAM/freedos/BASE__kernel/SOURCE/KERNEL"
+cp -- "$KERNEL_SRC" "$UPSTREAM/freedos/$KERNEL_REL"
+
+cat > "$UPSTREAM/README.txt" <<EOF
+Rufid release source package
+
+Upstream source commits recorded in this package:
+UEFI_NTFS=$UEFI_COMMIT
+GNU_EFI=$GNU_EFI_COMMIT (gitlink from uefi-ntfs)
+WIMLIB=$WIMLIB_COMMIT
+NTFS3G=$NTFS3G_COMMIT
+SEVENZIP_JBINDING_ANDROID=$SEVENZIP_ANDROID_COMMIT
+
+FreeDOS source input archives copied from payloads/out/source-provenance/freedos/source-tree:
+upstream/freedos/$FREECOM_REL sha256=$FREECOM_SHA256
+upstream/freedos/$KERNEL_REL sha256=$KERNEL_SHA256
+
+The files under upstream/ are pristine pinned upstream inputs. Local patches are
+reapplied by the repository's scripts when building payloads; do not modify these
+archive copies to carry local changes.
+
+Build-only OpenWatcom and the unused separate sevenzipjbinding source are referenced
+by payloads/payloads.lock but are not included in this archive.
+EOF
+
+COMMIT_TIME="$(git -C "$PROJECT_ROOT" log -1 --format=%ct HEAD)"
+
+(
+  cd "$PROJECT_ROOT"
+  TZ=UTC LC_ALL=C tar \
+    --sort=name \
+    --mtime="@${COMMIT_TIME}" \
+    --owner=0 \
+    --group=0 \
+    --numeric-owner \
+    --mode='u=rwX,go=rX' \
+    -C "$TMP_DIR" \
+    -cf - "$ROOT_NAME" \
+    | gzip -n -c > "$ROOT_ARCHIVE"
+  sha256sum "Rufid-${TAG}-source.tar.gz" > "Rufid-${TAG}-source.tar.gz.sha256"
+)
+
+echo "Created $ROOT_ARCHIVE and $ROOT_CHECKSUM"
