@@ -12,7 +12,9 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.rufid.R
 import io.github.rufid.core.CancellationToken
+import io.github.rufid.core.Progress
 import io.github.rufid.usb.UsbMassStorageDevice
 
 enum class RufidTab(val label: String) {
@@ -179,7 +181,10 @@ class RufidUiKit(
     fun actionButton(label: String, tone: RufidButtonTone = RufidButtonTone.Secondary, action: () -> Unit): Button =
         Button(context).apply {
             text = label
-            isAllCaps = true
+            isAllCaps = false
+            setSingleLine(false)
+            ellipsize = null
+            setHorizontallyScrolling(false)
             textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -189,6 +194,16 @@ class RufidUiKit(
             applyTone(this, tone)
             setOnClickListener { action() }
         }
+
+    fun phaseLabel(phase: Progress.Phase): String = when (phase) {
+        Progress.Phase.Writing -> context.getString(R.string.ctr_phase_writing)
+        Progress.Phase.Verifying -> context.getString(R.string.ctr_phase_verifying)
+        Progress.Phase.Populating -> context.getString(R.string.ctr_phase_populating)
+        Progress.Phase.VerifyingNtfs -> context.getString(R.string.ctr_phase_verifying_ntfs)
+        Progress.Phase.CopyingSparse -> context.getString(R.string.ctr_phase_copying_sparse)
+        Progress.Phase.ComparingSparse -> context.getString(R.string.ctr_phase_comparing_sparse)
+        Progress.Phase.Finished -> context.getString(R.string.ctr_phase_finished)
+    }
 
     fun applyTone(button: Button, tone: RufidButtonTone) {
         val (fill, stroke, textColor) = when (tone) {

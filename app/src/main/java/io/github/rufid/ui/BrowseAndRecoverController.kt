@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.rufid.R
 import io.github.rufid.archive.ArchiveEntryInfo
 import io.github.rufid.core.ByteFormatter
 import io.github.rufid.fs.PartitionDescriptor
@@ -30,26 +31,28 @@ class BrowseAndRecoverController(
 
     private lateinit var summaryText: TextView
 
+    private fun string(resId: Int, vararg args: Any): String = host.context.getString(resId, *args)
+
     fun buildView(): View {
         val container = LinearLayout(host.context).apply {
             orientation = LinearLayout.VERTICAL
         }
 
-        container.addView(kit.panel("Read-only USB browser (FAT32 · exFAT · NTFS)") {
-            addView(kit.hintLabel("Browse files on FAT32, exFAT, and NTFS drives directly from Android without mounting or modifying the drive."))
+        container.addView(kit.panel(string(R.string.ctr_browse_panel_title)) {
+            addView(kit.hintLabel(string(R.string.ctr_browse_panel_hint)))
             addView(kit.buttonRow(
-                kit.actionButton("SCAN PARTITIONS", RufidButtonTone.Primary) { scanPartitions() },
-                kit.actionButton("BROWSE FILES", RufidButtonTone.Secondary) { browseDirectory("") },
+                kit.actionButton(string(R.string.ctr_action_scan_partitions), RufidButtonTone.Primary) { scanPartitions() },
+                kit.actionButton(string(R.string.ctr_action_browse_files), RufidButtonTone.Secondary) { browseDirectory("") },
             ))
         })
 
-        container.addView(kit.panel("Deleted file recovery (Unerased · read-only)") {
-            addView(kit.hintLabel("Recovers deleted FAT32/exFAT/NTFS entries or carves raw files (JPG/PNG/PDF/ZIP/7z/WAV/GIF) into a phone folder. Source USB is never written to."))
+        container.addView(kit.panel(string(R.string.ctr_recovery_panel_title)) {
+            addView(kit.hintLabel(string(R.string.ctr_recovery_panel_hint)))
             addView(kit.buttonRow(
-                kit.actionButton("SCAN DELETED", RufidButtonTone.Primary) { scanDeletedFiles() },
-                kit.actionButton("RAW CARVE", RufidButtonTone.Secondary) { runSignatureCarve() },
+                kit.actionButton(string(R.string.ctr_action_scan_deleted), RufidButtonTone.Primary) { scanDeletedFiles() },
+                kit.actionButton(string(R.string.ctr_action_raw_carve), RufidButtonTone.Secondary) { runSignatureCarve() },
             ))
-            summaryText = kit.bodyText("Scan partitions first, or run Raw Carve on formatted/damaged media.")
+            summaryText = kit.bodyText(string(R.string.ctr_recovery_summary_initial))
             addView(summaryText)
         })
 
@@ -58,7 +61,7 @@ class BrowseAndRecoverController(
 
     private fun scanPartitions() {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        host.runIo("Scanning USB partitions") {
+        host.runIo(string(R.string.ctr_progress_scanning_partitions)) {
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val discovered = ReadOnlyVolumeOpener.discoverPartitions(blockDevice)
                 partitions = discovered
@@ -68,25 +71,39 @@ class BrowseAndRecoverController(
                 currentPath = ""
 
                 val text = if (discovered.isEmpty()) {
-                    "No recognized partitions detected on ${device.label}."
+                    string(R.string.ctr_status_no_partitions, device.label)
                 } else {
                     buildString {
-                        appendLine("Found ${discovered.size} partition(s) on ${device.label}:")
+                        appendLine(string(R.string.ctr_scan_partitions_header, device.label, discovered.size))
                         discovered.forEach { p ->
                             val size = ByteFormatter.format(p.sectorCount * blockDevice.blockSize.toLong())
-                            appendLine("#${p.index} [${p.tableType}] ${p.fileSystem} ${p.label ?: ""} ($size, LBA ${p.startLba})")
+                            appendLine(
+                                string(
+                                    R.string.ctr_partition_row,
+                                    p.index,
+                                    p.tableType,
+                                    p.fileSystem,
+                                    p.label ?: "",
+                                    size,
+                                    p.startLba,
+                                ),
+                            )
                         }
                     }.trim()
                 }
                 host.postUi {
                     summaryText.text = text
                     if (discovered.size > 1) {
-                        val labels = discovered.map { "#${it.index} ${it.fileSystem} ${it.label ?: ""} (LBA ${it.startLba})" }.toTypedArray()
+                        val labels = discovered.map {
+                            string(R.string.ctr_partition_choice, it.index, it.fileSystem, it.label ?: "", it.startLba)
+                        }.toTypedArray()
                         AlertDialog.Builder(host.context)
-                            .setTitle("Select Active Partition")
+                            .setTitle(string(R.string.ctr_select_partition_title))
                             .setItems(labels) { _, idx ->
                                 selectedPartition = discovered[idx]
-                                host.postStatus("Selected partition #${discovered[idx].index} (${discovered[idx].fileSystem}).")
+                                host.postStatus(
+                                    string(R.string.ctr_status_partition_selected, discovered[idx].index, discovered[idx].fileSystem),
+                                )
                             }
                             .show()
                     }
@@ -99,10 +116,10 @@ class BrowseAndRecoverController(
         val device = host.requireAuthorizedUsbDevice() ?: return
         val part = selectedPartition
         if (part == null) {
-            host.postStatus("Scan partitions first.")
+            host.postStatus(string(R.string.ctr_status_scan_first))
             return
         }
-        host.runIo("Reading /${path}") {
+        host.runIo(string(R.string.ctr_progress_reading_path, path)) {
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val vol = ReadOnlyVolumeOpener.open(blockDevice, part.startLba)
                 val entries = vol.listDirectory(path)
@@ -115,16 +132,23 @@ class BrowseAndRecoverController(
     private fun showDirectoryDialog(part: PartitionDescriptor, path: String, entries: List<VolumeEntry>) {
         val items = mutableListOf<String>()
         val hasParent = path.isNotEmpty()
-        if (hasParent) items += ".. (Up)"
+        if (hasParent) items += string(R.string.ctr_choice_parent_folder)
         entries.forEach { e ->
-            items += if (e.isDirectory) "[DIR] ${e.name}" else "${e.name} (${ByteFormatter.format(e.sizeBytes)})"
+            items += if (e.isDirectory) {
+                string(R.string.ctr_entry_directory, e.name)
+            } else {
+                string(R.string.ctr_entry_file, e.name, ByteFormatter.format(e.sizeBytes))
+            }
         }
         if (items.isEmpty()) {
-            host.showMessage("${part.fileSystem} /$path", "Directory is empty.")
+            host.showMessage(
+                string(R.string.ctr_dialog_path_title, part.fileSystem, path),
+                string(R.string.ctr_message_directory_empty),
+            )
             return
         }
         AlertDialog.Builder(host.context)
-            .setTitle("${part.fileSystem} : /${path}")
+            .setTitle(string(R.string.ctr_dialog_path_title, part.fileSystem, path))
             .setItems(items.toTypedArray()) { _, which ->
                 if (hasParent && which == 0) {
                     val parent = path.substringBeforeLast('/', "")
@@ -138,14 +162,14 @@ class BrowseAndRecoverController(
                     }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(string(R.string.ctr_action_close), null)
             .show()
     }
 
     private fun extractVolumeEntry(part: PartitionDescriptor, entry: VolumeEntry) {
         val device = host.requireAuthorizedUsbDevice() ?: return
         host.requestExportTree { treeUri ->
-            host.runIo("Extracting ${entry.name}") { token ->
+            host.runIo(string(R.string.ctr_progress_extracting_name, entry.name)) { token ->
                 UsbDeviceOpener.open(device).use { blockDevice ->
                     val vol = ReadOnlyVolumeOpener.open(blockDevice, part.startLba)
                     val sink = SafTreeArchiveSink(host.context.contentResolver, treeUri)
@@ -154,7 +178,10 @@ class BrowseAndRecoverController(
                         vol.readFile(entry, out, token)
                     }
                     host.postUi {
-                        host.showMessage("Extracted", "Saved $outPath (${ByteFormatter.format(entry.sizeBytes)}) to selected folder.")
+                        host.showMessage(
+                            string(R.string.ctr_dialog_extracted_title),
+                            string(R.string.ctr_message_file_saved, outPath, ByteFormatter.format(entry.sizeBytes)),
+                        )
                     }
                 }
             }
@@ -165,29 +192,39 @@ class BrowseAndRecoverController(
         val device = host.requireAuthorizedUsbDevice() ?: return
         val part = selectedPartition
         if (part == null) {
-            host.postStatus("Scan partitions first.")
+            host.postStatus(string(R.string.ctr_status_scan_first))
             return
         }
-        host.runIo("Scanning deleted files (${part.fileSystem})") { token ->
+        host.runIo(string(R.string.ctr_progress_scanning_deleted, part.fileSystem)) { token ->
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val vol = ReadOnlyVolumeOpener.open(blockDevice, part.startLba)
                 val deleted = vol.listDeletedFiles(maxEntries = 300, cancellationToken = token)
                 host.postUi {
-                    summaryText.text = "Found ${deleted.size} recoverable deleted file(s) on ${part.fileSystem} (LBA ${part.startLba})."
+                    summaryText.text = string(
+                        R.string.ctr_status_deleted_found,
+                        part.fileSystem,
+                        part.startLba,
+                        deleted.size,
+                    )
                     if (deleted.isEmpty()) {
-                        host.showMessage("Deleted File Scan", "No deleted entries found in ${part.fileSystem} metadata. Try RAW CARVE if the drive was reformatted.")
+                        host.showMessage(
+                            string(R.string.ctr_dialog_deleted_scan_title),
+                            string(R.string.ctr_message_no_deleted, part.fileSystem),
+                        )
                         return@postUi
                     }
-                    val labels = deleted.map { "${it.path} (${ByteFormatter.format(it.sizeBytes)})" }.toTypedArray()
+                    val labels = deleted.map {
+                        string(R.string.ctr_entry_file, it.path, ByteFormatter.format(it.sizeBytes))
+                    }.toTypedArray()
                     AlertDialog.Builder(host.context)
-                        .setTitle("Recover Deleted File (${deleted.size})")
+                        .setTitle(string(R.string.ctr_dialog_recover_deleted_title, deleted.size))
                         .setItems(labels) { _, idx ->
                             extractVolumeEntry(part, deleted[idx])
                         }
-                        .setNeutralButton("Recover All") { _, _ ->
+                        .setNeutralButton(string(R.string.ctr_action_recover_all)) { _, _ ->
                             extractAllDeleted(part, deleted)
                         }
-                        .setNegativeButton("Close", null)
+                        .setNegativeButton(string(R.string.ctr_action_close), null)
                         .show()
                 }
             }
@@ -197,7 +234,7 @@ class BrowseAndRecoverController(
     private fun extractAllDeleted(part: PartitionDescriptor, entries: List<VolumeEntry>) {
         val device = host.requireAuthorizedUsbDevice() ?: return
         host.requestExportTree { treeUri ->
-            host.runIo("Recovering ${entries.size} deleted files") { token ->
+            host.runIo(string(R.string.ctr_progress_recovering_deleted, entries.size)) { token ->
                 UsbDeviceOpener.open(device).use { blockDevice ->
                     val vol = ReadOnlyVolumeOpener.open(blockDevice, part.startLba)
                     val sink = SafTreeArchiveSink(host.context.contentResolver, treeUri)
@@ -211,10 +248,16 @@ class BrowseAndRecoverController(
                             }
                             ok++
                         }
-                        host.postProgress("Recovering: ${idx + 1}/${entries.size}", ((idx + 1) * 100) / entries.size)
+                        host.postProgress(
+                            string(R.string.ctr_progress_recovering_count, idx + 1, entries.size),
+                            ((idx + 1) * 100) / entries.size,
+                        )
                     }
                     host.postUi {
-                        host.showMessage("Recovery Complete", "Recovered $ok / ${entries.size} deleted files to selected folder.")
+                        host.showMessage(
+                            string(R.string.ctr_dialog_recovery_complete_title),
+                            string(R.string.ctr_message_recovery_complete, ok, entries.size),
+                        )
                     }
                 }
             }
@@ -223,16 +266,22 @@ class BrowseAndRecoverController(
 
     private fun runSignatureCarve() {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        host.runIo("Carving file signatures (read-only)") { token ->
+        host.runIo(string(R.string.ctr_progress_carving)) { token ->
             UsbDeviceOpener.open(device).use { blockDevice ->
                 val carver = SignatureCarver(blockDevice)
                 val found = carver.scan(maxResults = 300, cancellationToken = token) { p ->
-                    host.postProgress("Raw carve: ${p.percent}% (${ByteFormatter.format(p.bytesDone)})", p.percent)
+                    host.postProgress(
+                        string(R.string.ctr_progress_raw_carve, p.percent, ByteFormatter.format(p.bytesDone)),
+                        p.percent,
+                    )
                 }
                 host.postUi {
-                    summaryText.text = "Raw carve found ${found.size} file candidate(s)."
+                    summaryText.text = string(R.string.ctr_status_raw_carve_found, found.size)
                     if (found.isEmpty()) {
-                        host.showMessage("Raw Signature Carve", "No supported file signatures found.")
+                        host.showMessage(
+                            string(R.string.ctr_dialog_raw_carve_title),
+                            string(R.string.ctr_message_no_signatures),
+                        )
                         return@postUi
                     }
                     showCarveResultsDialog(found)
@@ -243,26 +292,35 @@ class BrowseAndRecoverController(
 
     private fun showCarveResultsDialog(candidates: List<CarvedFileCandidate>) {
         val device = host.requireAuthorizedUsbDevice() ?: return
-        val labels = candidates.map { "${it.suggestedFileName} (${ByteFormatter.format(it.sizeBytes)})" }.toTypedArray()
+        val labels = candidates.map {
+            string(R.string.ctr_entry_file, it.suggestedFileName, ByteFormatter.format(it.sizeBytes))
+        }.toTypedArray()
         AlertDialog.Builder(host.context)
-            .setTitle("Carved Files (${candidates.size})")
+            .setTitle(string(R.string.ctr_dialog_carved_files_title, candidates.size))
             .setItems(labels) { _, idx ->
                 val cand = candidates[idx]
                 host.requestExportTree { treeUri ->
-                    host.runIo("Extracting ${cand.suggestedFileName}") { token ->
+                    host.runIo(string(R.string.ctr_progress_extracting_name, cand.suggestedFileName)) { token ->
                         UsbDeviceOpener.open(device).use { blockDevice ->
                             val sink = SafTreeArchiveSink(host.context.contentResolver, treeUri)
                             sink.openEntry(ArchiveEntryInfo(cand.suggestedFileName, cand.sizeBytes, false)).use { out ->
                                 SignatureCarver(blockDevice).extract(cand, out, token)
                             }
                             host.postUi {
-                                host.showMessage("Carved File Saved", "Extracted ${cand.suggestedFileName} (${ByteFormatter.format(cand.sizeBytes)}).")
+                                host.showMessage(
+                                    string(R.string.ctr_dialog_carved_saved_title),
+                                    string(
+                                        R.string.ctr_message_carved_saved,
+                                        cand.suggestedFileName,
+                                        ByteFormatter.format(cand.sizeBytes),
+                                    ),
+                                )
                             }
                         }
                     }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(string(R.string.ctr_action_close), null)
             .show()
     }
 }
