@@ -1,7 +1,6 @@
 package io.github.rufid.download
 
 import java.io.ByteArrayOutputStream
-import java.net.URL
 
 /**
  * Parses standard Linux/BSD release checksum manifests (`SHA256SUMS`,
@@ -52,23 +51,22 @@ object ChecksumManifestParser {
     fun fetchSha256ForImage(checksumUrl: String, imageUrl: String): String? {
         val fileName = baseName(imageUrl.substringBefore('?').substringBefore('#'))
         if (fileName.isEmpty()) return null
-        val connection = URL(checksumUrl).openConnection()
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        val out = ByteArrayOutputStream()
-        connection.getInputStream().use { input ->
-            val buf = ByteArray(8192)
-            var total = 0
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                total += n
-                if (total > MAX_MANIFEST_BYTES) break
-                out.write(buf, 0, n)
+        return withFullHttpResponse(checksumUrl, connectTimeout = 10_000, readTimeout = 15_000) { connection ->
+            val out = ByteArrayOutputStream()
+            connection.getInputStream().use { input ->
+                val buf = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_MANIFEST_BYTES) return@withFullHttpResponse null
+                    out.write(buf, 0, n)
+                }
             }
+            val text = out.toString(Charsets.UTF_8.name())
+            resolveSha256ForImage(text, fileName)
         }
-        val text = out.toString(Charsets.UTF_8.name())
-        return resolveSha256ForImage(text, fileName)
     }
 
     private fun baseName(path: String): String =

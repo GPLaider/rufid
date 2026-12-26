@@ -113,6 +113,43 @@ class DirectDownloadWriterTest {
     }
 
     @Test
+    fun rejectsHttpPartialAndErrorResponsesWithoutTouchingDevice() {
+        val body = byteArrayOf(0x01, 0x02, 0x03)
+        val cases = listOf(
+            HttpReply(206, body, contentRange = "bytes 0-2/3") to
+                "Server returned partial content (HTTP 206).",
+            HttpReply(200, body, contentRange = "bytes 0-2/3") to
+                "Server returned an unsolicited Content-Range header.",
+            HttpReply(503) to
+                "Server returned unexpected HTTP status 503.",
+        )
+        for ((reply, expectedMessage) in cases) {
+            withHttpServer(reply) { baseUrl ->
+                val device = MemoryBlockDevice(4096)
+                device.fill(0x42)
+                val error = assertThrows(IOException::class.java) {
+                    DirectDownloadWriter(device).write("$baseUrl/download", null) {}
+                }
+                assertEquals(expectedMessage, error.message)
+                assertDeviceUntouched(device)
+            }
+        }
+    }
+
+    @Test
+    fun writesDownloadFromHttpOkResponse() {
+        val body = ByteArray(4096) { (it % 251).toByte() }
+        withHttpServer(HttpReply(200, body)) { baseUrl ->
+            val device = MemoryBlockDevice(body.size.toLong().roundUp(512))
+
+            val written = DirectDownloadWriter(device).write("$baseUrl/image.iso", sha256(body)) {}
+
+            assertEquals(body.size.toLong(), written)
+            assertArrayEquals(body, device.bytes.copyOf(body.size))
+        }
+    }
+
+    @Test
     fun normalizesChecksumInput() {
         val hex = "AB".repeat(32)
         assertEquals(hex.lowercase(), DirectDownloadWriter.normalizeSha256(" $hex "))

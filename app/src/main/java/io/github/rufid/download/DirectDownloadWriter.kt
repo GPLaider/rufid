@@ -1,13 +1,12 @@
 package io.github.rufid.download
 
+import io.github.rufid.core.CancellationToken
 import io.github.rufid.core.Progress
 import io.github.rufid.core.RawImageWriter
 import io.github.rufid.core.SeekableBlockDevice
-import io.github.rufid.core.CancellationToken
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.Locale
@@ -25,48 +24,47 @@ class DirectDownloadWriter(
     ): Long {
         val expected = normalizeSha256(expectedSha256)
         cancellationToken.throwIfCancelled()
-        val connection = URL(url).openConnection()
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
-        if (isHtmlContentType(connection.contentType)) {
-            throw HtmlLandingPageException("URL returned an HTML page, not an image.")
-        }
-        val contentLength = connection.contentLengthLong.coerceAtLeast(0L)
-        if (contentLength > blockDevice.sizeBytes) {
-            throw IOException("Download is larger than target device: download=$contentLength target=${blockDevice.sizeBytes}")
-        }
-
-        connection.getInputStream().use { raw ->
-            val input = BufferedInputStream(raw, INPUT_BUFFER_SIZE)
-            val probe = peek(input)
-            if (looksLikeHtml(probe)) {
+        return withFullHttpResponse(url, connectTimeout = 15_000, readTimeout = 30_000) { connection ->
+            if (isHtmlContentType(connection.contentType)) {
                 throw HtmlLandingPageException("URL returned an HTML page, not an image.")
             }
-            cancellationToken.throwIfCancelled()
-            val writer = RawImageWriter(blockDevice)
-            if (expected == null) {
-                return writer.writeCounting(input, contentLength, cancellationToken, onProgress)
+            val contentLength = connection.contentLengthLong.coerceAtLeast(0L)
+            if (contentLength > blockDevice.sizeBytes) {
+                throw IOException("Download is larger than target device: download=$contentLength target=${blockDevice.sizeBytes}")
             }
 
-            val digest = MessageDigest.getInstance("SHA-256")
-            val digestInput = DigestInputStream(input, digest)
-            var deferredFinished: Progress? = null
-            val written = writer.writeCounting(digestInput, contentLength, cancellationToken) { progress ->
-                if (progress.phase == Progress.Phase.Finished) {
-                    deferredFinished = progress
-                } else {
-                    onProgress(progress)
+            connection.getInputStream().use { raw ->
+                val input = BufferedInputStream(raw, INPUT_BUFFER_SIZE)
+                val probe = peek(input)
+                if (looksLikeHtml(probe)) {
+                    throw HtmlLandingPageException("URL returned an HTML page, not an image.")
                 }
+                cancellationToken.throwIfCancelled()
+                val writer = RawImageWriter(blockDevice)
+                if (expected == null) {
+                    return writer.writeCounting(input, contentLength, cancellationToken, onProgress)
+                }
+
+                val digest = MessageDigest.getInstance("SHA-256")
+                val digestInput = DigestInputStream(input, digest)
+                var deferredFinished: Progress? = null
+                val written = writer.writeCounting(digestInput, contentLength, cancellationToken) { progress ->
+                    if (progress.phase == Progress.Phase.Finished) {
+                        deferredFinished = progress
+                    } else {
+                        onProgress(progress)
+                    }
+                }
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actual.equals(expected, ignoreCase = true)) {
+                    throw IOException(
+                        "SHA-256 mismatch: downloaded image does not match the expected checksum. " +
+                            "expected=$expected actual=$actual",
+                    )
+                }
+                onProgress(deferredFinished ?: Progress(written, contentLength, Progress.Phase.Finished))
+                return written
             }
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            if (!actual.equals(expected, ignoreCase = true)) {
-                throw IOException(
-                    "SHA-256 mismatch: downloaded image does not match the expected checksum. " +
-                        "expected=$expected actual=$actual",
-                )
-            }
-            onProgress(deferredFinished ?: Progress(written, contentLength, Progress.Phase.Finished))
-            return written
         }
     }
 

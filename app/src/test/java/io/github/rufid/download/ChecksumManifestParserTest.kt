@@ -1,8 +1,10 @@
 package io.github.rufid.download
 
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ChecksumManifestParserTest {
@@ -45,5 +47,36 @@ class ChecksumManifestParserTest {
             imageUrl = "https://download.opensuse.org/tumbleweed/iso/openSUSE-Tumbleweed-DVD-x86_64-Current.iso",
         )
         assertEquals(hashA, resolved)
+    }
+
+    @Test
+    fun returnsNullWhenManifestExceedsMaxBytesEvenIfFirstLineMatches() {
+        val fileName = "big.iso"
+        val manifest = StringBuilder("$hashA  $fileName\n")
+        val padding = "# padding padding padding padding padding padding padding padding\n"
+        while (manifest.length <= 512 * 1024 + 1024) manifest.append(padding)
+        val body = manifest.toString().toByteArray()
+
+        withHttpServer(HttpReply(200, body)) { baseUrl ->
+            val resolved = ChecksumManifestParser.fetchSha256ForImage(
+                checksumUrl = "$baseUrl/SHA256SUMS",
+                imageUrl = "https://example.invalid/$fileName",
+            )
+            assertNull(resolved)
+        }
+    }
+
+    @Test
+    fun rejectsPartialHttpManifestResponse() {
+        val body = "$hashA  ubuntu.iso\n".toByteArray()
+        withHttpServer(HttpReply(206, body, contentRange = "bytes 0-${body.size - 1}/${body.size}")) { baseUrl ->
+            val error = assertThrows(IOException::class.java) {
+                ChecksumManifestParser.fetchSha256ForImage(
+                    checksumUrl = "$baseUrl/SHA256SUMS",
+                    imageUrl = "https://example.invalid/ubuntu.iso",
+                )
+            }
+            assertEquals("Server returned partial content (HTTP 206).", error.message)
+        }
     }
 }
