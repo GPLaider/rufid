@@ -25,10 +25,10 @@ Copyright (c) 2026 GPLaider.
 Both modules use GPL-3.0-or-later.
 The license text is `vendor/libusboid/LICENSE` and `assets/licenses/GPL-3.0.txt`.
 
-Local changes (2026-12-27): Rufid modifies the vendored core production files
-`UsbPipe.kt` and `ScsiBlockDevice.kt` for the opt-in `probeBeforeReset` setting,
-and adds `RufidBotRegressionTest.kt` to the core tests.
-The module build scripts are unchanged.
+On 2026-12-27 Rufid modified `UsbPipe.kt` and `ScsiBlockDevice.kt` to add the
+`probeBeforeReset` option and remove a duplicate reset in `waitUntilReady`.
+Rufid also added `RufidBotRegressionTest.kt` to the core tests. The module build
+scripts are unchanged.
 
 Corresponding source is the vendored `vendor/libusboid/` tree and the upstream URL and commit above.
 

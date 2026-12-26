@@ -1279,7 +1279,7 @@ class ScsiBlockDevice(
             } catch (error: IOException) {
                 if (transport.isFaulted) throw error
                 lastError = error
-                transport.resetRecovery()
+                // BulkOnlyTransport owns reset recovery for this transport error and fails closed.
             }
             if (attempt + 1 < config.readyMaxAttempts) config.sleeper.sleep(config.readyRetryDelayMs)
         }

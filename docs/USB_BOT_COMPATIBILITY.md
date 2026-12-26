@@ -40,6 +40,7 @@ while an app still needs to select and initialize the BOT setting explicitly.
   I/O**; fail with command name, residue, and CBW `dataLength`.
 - On a stall or phase error, perform BOT reset recovery and clear both halts
   (control results checked as above).
+- `TEST UNIT READY` retries are bounded, with one BOT reset recovery per transport error and fail-closed behavior when recovery fails.
 - Only a negative synchronous CSW return permits clearing the IN halt and receiving the same status once more. A zero, short or oversized CSW fails. A queued completion must match the expected request and length.
 - **Do not re-issue a SCSI WRITE** after an ambiguous CSW loss: DATA OUT may
   already have completed. Surface unknown completion and require media verify
