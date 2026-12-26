@@ -1,10 +1,13 @@
 package io.github.rufid.download
 
+import io.github.rufid.core.Progress
 import io.github.rufid.core.SeekableBlockDevice
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,23 +20,28 @@ class DirectDownloadWriterTest {
     fun writesDownloadWhenChecksumMatches() {
         val device = MemoryBlockDevice(payload.size.toLong().roundUp(512))
         val expected = sha256(payload)
+        val phases = mutableListOf<Progress.Phase>()
 
-        val written = DirectDownloadWriter(device).write(sourceUrl(), expected) {}
+        val written = DirectDownloadWriter(device).write(sourceUrl(), expected) { phases.add(it.phase) }
 
         assertEquals(payload.size.toLong(), written)
         assertEquals(expected, sha256(device.bytes.copyOf(payload.size)))
+        assertEquals(Progress.Phase.Finished, phases.last())
     }
 
     @Test
     fun rejectsDownloadWhenChecksumDiffers() {
         val device = MemoryBlockDevice(payload.size.toLong().roundUp(512))
         val wrong = "00".repeat(32)
+        val phases = mutableListOf<Progress.Phase>()
 
         val error = assertThrows(IOException::class.java) {
-            DirectDownloadWriter(device).write(sourceUrl(), wrong) {}
+            DirectDownloadWriter(device).write(sourceUrl(), wrong) { phases.add(it.phase) }
         }
         assertTrue(error.message!!.contains("SHA-256 mismatch"))
-        assertTrue(error.message!!.contains(sha256(payload)))
+        assertTrue(error.message!!.contains("expected=$wrong"))
+        assertTrue(error.message!!.contains("actual=${sha256(payload)}"))
+        assertFalse(phases.contains(Progress.Phase.Finished))
     }
 
     @Test
@@ -43,6 +51,65 @@ class DirectDownloadWriterTest {
         DirectDownloadWriter(device).write(sourceUrl(), null) {}
 
         assertEquals(sha256(payload), sha256(device.bytes.copyOf(payload.size)))
+    }
+
+    @Test
+    fun writesShortBinaryAndKeepsEveryByte() {
+        val shortPayload = byteArrayOf(0x00, 0x01, 0x20, 0x3C, 0x21, 0xFF.toByte())
+        val device = MemoryBlockDevice(512)
+        val source = tempFile(".iso", shortPayload)
+
+        val written = DirectDownloadWriter(device).write(source, sha256(shortPayload)) {}
+
+        assertEquals(shortPayload.size.toLong(), written)
+        assertArrayEquals(shortPayload, device.bytes.copyOf(shortPayload.size))
+    }
+
+    @Test
+    fun rejectsHtmlPageByExtensionWithoutTouchingDevice() {
+        val html = "<!doctype html><html><body>Download page</body></html>".toByteArray()
+        val device = MemoryBlockDevice(4096)
+        device.fill(0x42)
+        val source = tempFile(".html", html)
+
+        val error = assertThrows(HtmlLandingPageException::class.java) {
+            DirectDownloadWriter(device).write(source, null) {}
+        }
+        assertTrue(error is IOException)
+        assertTrue(error.message!!.contains("HTML"))
+        assertDeviceUntouched(device)
+    }
+
+    @Test
+    fun rejectsMislabeledHtmlInIsoWithoutTouchingDevice() {
+        val html = "\uFEFF  \r\n <HTML lang=\"en\"><body>Mirror page</body></html>".toByteArray()
+        val device = MemoryBlockDevice(4096)
+        device.fill(0x42)
+        val source = tempFile(".iso", html)
+
+        val error = assertThrows(HtmlLandingPageException::class.java) {
+            DirectDownloadWriter(device).write(source, null) {}
+        }
+        assertTrue(error.message!!.contains("HTML"))
+        assertDeviceUntouched(device)
+    }
+
+    @Test
+    fun rejectsHtmlContentTypesWithOptionalCharset() {
+        assertTrue(DirectDownloadWriter.isHtmlContentType("text/html"))
+        assertTrue(DirectDownloadWriter.isHtmlContentType("TEXT/HTML; charset=UTF-8"))
+        assertTrue(DirectDownloadWriter.isHtmlContentType(" application/xhtml+xml ; charset=utf-8"))
+        assertFalse(DirectDownloadWriter.isHtmlContentType("application/octet-stream"))
+        assertFalse(DirectDownloadWriter.isHtmlContentType(null))
+    }
+
+    @Test
+    fun detectsHtmlOnlyForObviousHeaders() {
+        assertTrue(DirectDownloadWriter.looksLikeHtml("<!doctype html>".toByteArray()))
+        assertTrue(DirectDownloadWriter.looksLikeHtml("\uFEFF \n<HTML>".toByteArray()))
+        assertFalse(DirectDownloadWriter.looksLikeHtml("binary\u0000<ht".toByteArray()))
+        assertFalse(DirectDownloadWriter.looksLikeHtml(ByteArray(0)))
+        assertFalse(DirectDownloadWriter.looksLikeHtml("<htmlx>".toByteArray()))
     }
 
     @Test
@@ -63,6 +130,20 @@ class DirectDownloadWriterTest {
         return file.toURI().toURL().toString()
     }
 
+    private fun tempFile(suffix: String, bytes: ByteArray): String {
+        val file = File.createTempFile("rufid-download-test", suffix)
+        file.deleteOnExit()
+        file.writeBytes(bytes)
+        return file.toURI().toURL().toString()
+    }
+
+    private fun assertDeviceUntouched(device: MemoryBlockDevice) {
+        assertEquals(0, device.writeCalls)
+        assertEquals(0, device.seekCalls)
+        assertEquals(0, device.flushCalls)
+        assertTrue(device.bytes.all { it == 0x42.toByte() })
+    }
+
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
@@ -73,9 +154,17 @@ class DirectDownloadWriterTest {
         override val blockSize: Int = 512,
     ) : SeekableBlockDevice {
         val bytes = ByteArray(sizeBytes.toInt())
+        var writeCalls = 0
+        var seekCalls = 0
+        var flushCalls = 0
         private var position = 0
 
+        fun fill(value: Int) {
+            bytes.fill(value.toByte())
+        }
+
         override fun seek(byteOffset: Long) {
+            seekCalls++
             position = byteOffset.toInt()
         }
 
@@ -86,11 +175,14 @@ class DirectDownloadWriterTest {
         }
 
         override fun write(buffer: ByteArray, offset: Int, length: Int) {
+            writeCalls++
             buffer.copyInto(bytes, position, offset, offset + length)
             position += length
         }
 
-        override fun flush() = Unit
+        override fun flush() {
+            flushCalls++
+        }
 
         override fun close() = Unit
     }

@@ -25,4 +25,7 @@
     <string name="catalog_release_memtest">오픈소스 메모리 검사 도구</string>
     <string name="catalog_note_memtest">BIOS와 UEFI에서 x86/x86_64 RAM을 검사하는 GPL 부팅 이미지입니다. 공식 페이지에서 이미지를 고르세요.</string>
     <string name="catalog_error_invalid_sha256">SHA-256은 64자리 16진수(0-9, a-f)여야 합니다.</string>
+    <string name="catalog_error_html_landing_page">이 URL에서 이미지 대신 HTML 페이지가 반환되었습니다. 이미지의 직접 URL을 입력하세요. USB에는 아무 데이터도 쓰지 않았습니다.</string>
+    <string name="catalog_download_confirm_sha_verify">SHA-256이 입력되어 있습니다. Rufid는 데이터를 기록한 다음에만 검증합니다. 값이 맞지 않으면 USB 드라이브를 사용하지 못할 수 있습니다.</string>
+    <string name="catalog_download_confirm_sha_missing">SHA-256이 입력되지 않았습니다. Rufid는 기록한 내용을 검증하지 않습니다.</string>
 </resources>

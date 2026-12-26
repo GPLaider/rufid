@@ -55,6 +55,7 @@ import io.github.rufid.core.WritePlan
 import io.github.rufid.core.VerificationKind
 import io.github.rufid.download.ChecksumManifestParser
 import io.github.rufid.download.DirectDownloadWriter
+import io.github.rufid.download.HtmlLandingPageException
 import io.github.rufid.download.OfficialImage
 import io.github.rufid.download.OfficialImageCatalog
 import io.github.rufid.archive.ArchiveKind
@@ -2388,9 +2389,21 @@ class MainActivity : Activity() {
             return
         }
 
+        val message = buildString {
+            append(getString(R.string.main_download_confirm_message, device.label))
+            appendLine()
+            appendLine()
+            append(
+                if (checksum != null) {
+                    getString(R.string.catalog_download_confirm_sha_verify)
+                } else {
+                    getString(R.string.catalog_download_confirm_sha_missing)
+                },
+            )
+        }
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.main_download_confirm_title))
-            .setMessage(getString(R.string.main_download_confirm_message, device.label))
+            .setMessage(message)
             .setNegativeButton(getString(R.string.main_dialog_cancel), null)
             .setPositiveButton(getString(R.string.main_dialog_download)) { _, _ ->
                 safeAction(getString(R.string.main_action_download_url_to_usb)) {
@@ -2401,17 +2414,22 @@ class MainActivity : Activity() {
     }
 
     private fun downloadToUsb(url: String, expectedSha256: String?, device: UsbMassStorageDevice) {
+        val htmlLandingPageMessage = getString(R.string.catalog_error_html_landing_page)
         runIo(getString(R.string.main_title_direct_download)) { token ->
             UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
-                DirectDownloadWriter(blockDevice).write(url, expectedSha256, token) { progress ->
-                    postProgress(
-                        getString(
-                            R.string.main_progress_download_write,
+                try {
+                    DirectDownloadWriter(blockDevice).write(url, expectedSha256, token) { progress ->
+                        postProgress(
+                            getString(
+                                R.string.main_progress_download_write,
+                                progress.percent,
+                                ByteFormatter.format(progress.bytesDone),
+                            ),
                             progress.percent,
-                            ByteFormatter.format(progress.bytesDone),
-                        ),
-                        progress.percent,
-                    )
+                        )
+                    }
+                } catch (error: HtmlLandingPageException) {
+                    throw IOException(htmlLandingPageMessage, error)
                 }
             }
         }
@@ -2979,16 +2997,16 @@ class MainActivity : Activity() {
                 }.getOrNull()
                 main.post {
                     if (isFinishing || isDestroyed) return@post
-                    val operationActive = currentOperation != null || pendingBackup != null
+                    if (bootMode != BootMode.Url) return@post
+                    if (currentOperation != null || pendingBackup != null) return@post
                     val sameUrl = urlInput.text?.toString() == directUrl
                     val checksumUntouched =
                         checksumInput.text?.toString().orEmpty() == checksumBeforeFetch
-                    if (resolved != null && sameUrl && checksumUntouched) {
+                    if (!sameUrl || !checksumUntouched) return@post
+                    if (resolved != null) {
                         checksumInput.setText(resolved)
-                        if (!operationActive) {
-                            setStatus(getString(R.string.main_status_url_and_sha256_loaded, image.name))
-                        }
-                    } else if (!operationActive) {
+                        setStatus(getString(R.string.main_status_url_and_sha256_loaded, image.name))
+                    } else {
                         setStatus(getString(R.string.main_status_iso_url_selected, image.name))
                     }
                 }

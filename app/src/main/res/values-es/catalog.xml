@@ -25,4 +25,7 @@
     <string name="catalog_release_memtest">Comprobador de memoria de código abierto</string>
     <string name="catalog_note_memtest">Imagen de arranque GPL que comprueba la RAM x86/x86_64 en BIOS y UEFI. Elige la imagen en la página oficial.</string>
     <string name="catalog_error_invalid_sha256">El SHA-256 debe tener exactamente 64 dígitos hexadecimales (0-9, a-f).</string>
+    <string name="catalog_error_html_landing_page">Esta URL devolvió una página HTML, no una imagen. Usa la URL directa de la imagen. No se escribió ningún dato en el USB.</string>
+    <string name="catalog_download_confirm_sha_verify">Hay un SHA-256 configurado. Rufid lo comprueba solo después de escribir los datos. Si no coincide, la unidad USB puede quedar inservible.</string>
+    <string name="catalog_download_confirm_sha_missing">No hay un SHA-256 configurado. Rufid no comprobará la escritura.</string>
 </resources>

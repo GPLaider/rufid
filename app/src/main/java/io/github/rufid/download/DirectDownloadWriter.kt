@@ -4,10 +4,15 @@ import io.github.rufid.core.Progress
 import io.github.rufid.core.RawImageWriter
 import io.github.rufid.core.SeekableBlockDevice
 import io.github.rufid.core.CancellationToken
+import java.io.BufferedInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.util.Locale
+
+class HtmlLandingPageException(message: String) : IOException(message)
 
 class DirectDownloadWriter(
     private val blockDevice: SeekableBlockDevice,
@@ -19,35 +24,58 @@ class DirectDownloadWriter(
         onProgress: (Progress) -> Unit,
     ): Long {
         val expected = normalizeSha256(expectedSha256)
+        cancellationToken.throwIfCancelled()
         val connection = URL(url).openConnection()
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
+        if (isHtmlContentType(connection.contentType)) {
+            throw HtmlLandingPageException("URL returned an HTML page, not an image.")
+        }
         val contentLength = connection.contentLengthLong.coerceAtLeast(0L)
         if (contentLength > blockDevice.sizeBytes) {
             throw IOException("Download is larger than target device: download=$contentLength target=${blockDevice.sizeBytes}")
         }
 
-        connection.getInputStream().use { input ->
+        connection.getInputStream().use { raw ->
+            val input = BufferedInputStream(raw, INPUT_BUFFER_SIZE)
+            val probe = peek(input)
+            if (looksLikeHtml(probe)) {
+                throw HtmlLandingPageException("URL returned an HTML page, not an image.")
+            }
+            cancellationToken.throwIfCancelled()
+            val writer = RawImageWriter(blockDevice)
             if (expected == null) {
-                RawImageWriter(blockDevice).write(input, contentLength, cancellationToken, onProgress)
-            } else {
-                val digest = MessageDigest.getInstance("SHA-256")
-                val digestInput = DigestInputStream(input, digest)
-                RawImageWriter(blockDevice).write(digestInput, contentLength, cancellationToken, onProgress)
-                val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actual.equals(expected, ignoreCase = true)) {
-                    throw IOException(
-                        "SHA-256 mismatch: downloaded image does not match the expected checksum. " +
-                            "expected=$expected actual=$actual",
-                    )
+                return writer.writeCounting(input, contentLength, cancellationToken, onProgress)
+            }
+
+            val digest = MessageDigest.getInstance("SHA-256")
+            val digestInput = DigestInputStream(input, digest)
+            var deferredFinished: Progress? = null
+            val written = writer.writeCounting(digestInput, contentLength, cancellationToken) { progress ->
+                if (progress.phase == Progress.Phase.Finished) {
+                    deferredFinished = progress
+                } else {
+                    onProgress(progress)
                 }
             }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actual.equals(expected, ignoreCase = true)) {
+                throw IOException(
+                    "SHA-256 mismatch: downloaded image does not match the expected checksum. " +
+                        "expected=$expected actual=$actual",
+                )
+            }
+            onProgress(deferredFinished ?: Progress(written, contentLength, Progress.Phase.Finished))
+            return written
         }
-        return contentLength
     }
 
     companion object {
+        private const val PROBE_LIMIT = 512
+        private const val INPUT_BUFFER_SIZE = 8192
         private val SHA256_HEX = Regex("[0-9a-fA-F]{64}")
+        private const val DOCTYPE_PREFIX = "<!doctype html"
+        private const val HTML_PREFIX = "<html"
 
         fun normalizeSha256(value: String?): String? {
             val trimmed = value?.trim()?.filterNot { it == ' ' || it == ':' }.orEmpty()
@@ -56,6 +84,66 @@ class DirectDownloadWriter(
                 "SHA-256 checksum must be 64 hexadecimal characters."
             }
             return trimmed.lowercase()
+        }
+
+        internal fun isHtmlContentType(contentType: String?): Boolean {
+            val mime = contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT) ?: return false
+            return mime == "text/html" || mime == "application/xhtml+xml"
+        }
+
+        internal fun looksLikeHtml(bytes: ByteArray): Boolean {
+            var start = 0
+            if (bytes.size >= 3 &&
+                bytes[0] == 0xEF.toByte() &&
+                bytes[1] == 0xBB.toByte() &&
+                bytes[2] == 0xBF.toByte()
+            ) {
+                start = 3
+            }
+            while (start < bytes.size && isAsciiWhitespace(bytes[start])) start++
+            if (matchesPrefix(bytes, start, DOCTYPE_PREFIX)) {
+                val next = start + DOCTYPE_PREFIX.length
+                return next == bytes.size || isTagBoundary(bytes[next])
+            }
+            if (matchesPrefix(bytes, start, HTML_PREFIX)) {
+                val next = start + HTML_PREFIX.length
+                return next == bytes.size || isTagBoundary(bytes[next])
+            }
+            return false
+        }
+
+        private fun peek(input: InputStream): ByteArray {
+            input.mark(PROBE_LIMIT)
+            val buffer = ByteArray(PROBE_LIMIT)
+            var total = 0
+            while (total < PROBE_LIMIT) {
+                val count = input.read(buffer, total, PROBE_LIMIT - total)
+                if (count <= 0) break
+                total += count
+            }
+            input.reset()
+            return if (total == buffer.size) buffer else buffer.copyOf(total)
+        }
+
+        private fun isAsciiWhitespace(value: Byte): Boolean {
+            val c = value.toInt() and 0xff
+            return c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x0C
+        }
+
+        private fun isTagBoundary(value: Byte): Boolean {
+            val c = value.toInt() and 0xff
+            return isAsciiWhitespace(value) || c == '>'.code || c == '/'.code
+        }
+
+        private fun matchesPrefix(bytes: ByteArray, start: Int, literal: String): Boolean {
+            if (bytes.size - start < literal.length) return false
+            for (i in literal.indices) {
+                val expected = literal[i].code
+                val raw = bytes[start + i].toInt() and 0xff
+                val actual = if (raw in 'A'.code..'Z'.code) raw + 32 else raw
+                if (actual != expected) return false
+            }
+            return true
         }
     }
 }

@@ -25,4 +25,7 @@
     <string name="catalog_release_memtest">开源内存检测工具</string>
     <string name="catalog_note_memtest">在 BIOS 和 UEFI 下检测 x86/x86_64 RAM 的 GPL 启动镜像。请在官方页面选择镜像。</string>
     <string name="catalog_error_invalid_sha256">SHA-256 必须正好是 64 个十六进制字符（0-9、a-f）。</string>
+    <string name="catalog_error_html_landing_page">此 URL 返回了 HTML 页面，不是镜像。请使用镜像的直接 URL。未向 USB 写入任何数据。</string>
+    <string name="catalog_download_confirm_sha_verify">已设置 SHA-256。Rufid 只会在写入数据后校验。如果 SHA-256 不匹配，USB 驱动器可能无法使用。</string>
+    <string name="catalog_download_confirm_sha_missing">未设置 SHA-256。写入后不会校验。</string>
 </resources>

@@ -25,4 +25,7 @@
     <string name="catalog_release_memtest">Открытая утилита проверки памяти</string>
     <string name="catalog_note_memtest">GPL-образ для проверки RAM x86/x86_64 в BIOS и UEFI. Выберите образ на официальной странице.</string>
     <string name="catalog_error_invalid_sha256">SHA-256 должен состоять ровно из 64 шестнадцатеричных цифр (0-9, a-f).</string>
+    <string name="catalog_error_html_landing_page">По этому URL открылась HTML-страница, а не образ. Используйте прямой URL образа. На USB-накопитель ничего не записано.</string>
+    <string name="catalog_download_confirm_sha_verify">SHA-256 указан. Rufid проверяет его только после записи данных. При несовпадении USB-накопитель может стать непригодным.</string>
+    <string name="catalog_download_confirm_sha_missing">SHA-256 не указан. Rufid не будет проверять запись.</string>
 </resources>

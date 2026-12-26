@@ -25,4 +25,7 @@
     <string name="catalog_release_memtest">Open-source memory tester</string>
     <string name="catalog_note_memtest">GPL boot image that tests x86/x86_64 RAM on BIOS and UEFI. Choose the image on the official page.</string>
     <string name="catalog_error_invalid_sha256">SHA-256 must be exactly 64 hex digits (0-9, a-f).</string>
+    <string name="catalog_error_html_landing_page">This URL returned an HTML page, not an image. Use a direct image URL. No USB data was written.</string>
+    <string name="catalog_download_confirm_sha_verify">A SHA-256 checksum is set. Rufid verifies it only after writing the data. A mismatch can leave the USB drive unusable.</string>
+    <string name="catalog_download_confirm_sha_missing">No SHA-256 checksum is set. Rufid will not verify the write.</string>
 </resources>
