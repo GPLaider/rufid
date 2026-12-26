@@ -5,11 +5,17 @@ The full GPL-3.0 license text is in assets/licenses/GPL-3.0.txt and in the sourc
 Rufid and bundled components are provided without warranty, express or implied.
 See the GNU GPL version 3 text for the warranty disclaimer.
 
-For builds made by the current release workflow, visit
-https://github.com/GPLaider/rufid/releases
-Pick the tag matching the installed Rufid version.
-Rufid-v<version>-source.tar.gz contains application source, local patches, build scripts, and pinned upstream native inputs in upstream/ including UEFI:NTFS/GNU-EFI, NTFS-3G, wimlib, the Android 7-Zip-JBinding fork and FreeDOS kernel/FreeCOM source zips.
-Build toolchains including OpenWatcom are separate prerequisites.
+For tagged release builds, visit https://github.com/GPLaider/rufid/releases
+and pick the tag matching the installed Rufid version.
+That tag release includes Rufid-v<version>-source.tar.gz and its .sha256 checksum.
+The archive contains application source, local patches, build scripts, and pinned upstream native inputs in upstream/ including UEFI:NTFS/GNU-EFI, NTFS-3G, wimlib, the Android 7-Zip-JBinding fork and FreeDOS kernel/FreeCOM source zips.
+
+A manual branch run of the same release workflow produces the workflow artifact
+rufid-release-manual/Rufid-manual-source.tar.gz and its .sha256 checksum in the same run as the manual APK.
+That manual source artifact is separate from tagged release source archives.
+
+Build toolchains including OpenWatcom are separate prerequisites and are not included in either source archive.
+The OpenWatcom toolchain is not included; its upstream reference is recorded separately in payloads/payloads.lock.
 scripts/payloads/package-release-source.sh creates source companions.
 For source access to prior versions, also see each matching tag and payloads/payloads.lock.
 
@@ -30,4 +36,4 @@ Source https://github.com/JetBrains/kotlin
 Payload tools are optional and are packaged only when payload staging is enabled.
 If the APK includes staged payloads, additional notices are in assets/licenses/THIRD_PARTY_NOTICES.txt and the unmodified upstream license files are in assets/licenses/.
 The payload notice covers UEFI:NTFS, GNU-EFI, NTFS-3G, wimlib, 7-Zip-JBinding, p7zip, FreeDOS, and OpenWatcom.
-Source for those components is recorded in THIRD_PARTY_NOTICES.txt and included in the source companion named above.
+Source for those components is recorded in THIRD_PARTY_NOTICES.txt.
