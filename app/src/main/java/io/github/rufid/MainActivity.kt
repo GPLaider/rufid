@@ -3523,6 +3523,7 @@ class MainActivity : Activity() {
     }
 
     private fun runIo(title: String, work: (CancellationToken) -> Unit) {
+        val startedStatus = getString(R.string.main_status_started, title)
         runIoOperation(
             title = title,
             work = { token ->
@@ -3533,7 +3534,7 @@ class MainActivity : Activity() {
             when (outcome) {
                 is IoResult.Success -> {
                     progressBar.progress = 100
-                    if (statusText.text.toString() == getString(R.string.main_status_started, title)) {
+                    if (statusText.text.toString() == startedStatus) {
                         statusText.text = getString(R.string.main_status_finished, title)
                     }
                 }

@@ -6,6 +6,10 @@ on:
     tags:
       - "v*"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -153,6 +157,7 @@ jobs:
             echo "Missing release notes file: ${NOTES}" >&2
             exit 1
           fi
+          LOCAL_NOTES="$(cat "$NOTES")"
 
           local_asset_line() {
             local file="$1"
@@ -171,12 +176,20 @@ jobs:
           verify_release_set() {
             local release_id="$1"
             local expected_draft="$2"
-            local release_json asset_count remote_set
+            local release_json asset_count remote_set remote_title remote_notes
             release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}")"
             if ! jq -e --arg tag "$TAG" --arg draft "$expected_draft" \
                 '.tag_name == $tag and ((.draft | tostring) == $draft)' >/dev/null <<<"$release_json"; then
               echo "Release ${release_id} does not match ${TAG} (draft=${expected_draft})." >&2
               return 1
+            fi
+            if [[ "$expected_draft" == "true" ]]; then
+              remote_title="$(jq -r '.name // ""' <<<"$release_json")"
+              remote_notes="$(jq -r '.body // ""' <<<"$release_json")"
+              if [[ "$remote_title" != "$TITLE" || "$remote_notes" != "$LOCAL_NOTES" ]]; then
+                echo "Draft release ${release_id} title or release notes do not match." >&2
+                return 1
+              fi
             fi
             asset_count="$(jq -r '.assets | length' <<<"$release_json")"
             if [[ "$asset_count" != "4" ]]; then
@@ -192,19 +205,20 @@ jobs:
           }
 
           EXISTING_JSON=""
-          if EXISTING_JSON="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json databaseId,isDraft,tagName,name 2>/dev/null)"; then
+          if EXISTING_JSON="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json databaseId,isDraft,tagName,name,body,assets 2>/dev/null)"; then
             :
           else
             EXISTING_JSON=""
           fi
 
-          RESUMING_DRAFT=false
           if [[ -n "$EXISTING_JSON" ]]; then
             RELEASE_ID="$(jq -r '.databaseId' <<<"$EXISTING_JSON")"
-            RELEASE_IS_DRAFT="$(jq -r '.isDraft' <<<"$EXISTING_JSON")"
-            RELEASE_TAG="$(jq -r '.tagName' <<<"$EXISTING_JSON")"
+            RELEASE_IS_DRAFT="$(jq -r '.isDraft | tostring' <<<"$EXISTING_JSON")"
+            RELEASE_TAG="$(jq -r '.tagName // ""' <<<"$EXISTING_JSON")"
             RELEASE_NAME="$(jq -r '.name // ""' <<<"$EXISTING_JSON")"
-            if [[ ! "$RELEASE_ID" =~ ^[0-9]+$ || "$RELEASE_TAG" != "$TAG" || ( "$RELEASE_IS_DRAFT" != "true" && "$RELEASE_IS_DRAFT" != "false" ) ]]; then
+            RELEASE_NOTES="$(jq -r '.body // ""' <<<"$EXISTING_JSON")"
+            RELEASE_ASSET_COUNT="$(jq -r '.assets | length' <<<"$EXISTING_JSON")"
+            if [[ ! "$RELEASE_ID" =~ ^[0-9]+$ || "$RELEASE_TAG" != "$TAG" || ( "$RELEASE_IS_DRAFT" != "true" && "$RELEASE_IS_DRAFT" != "false" ) || ! "$RELEASE_ASSET_COUNT" =~ ^[0-9]+$ ]]; then
               echo "Invalid existing release metadata for ${TAG}." >&2
               exit 1
             fi
@@ -216,12 +230,15 @@ jobs:
               echo "Release ${TAG} is already published with a different asset set; refusing to modify." >&2
               exit 1
             fi
-            if [[ "$RELEASE_NAME" != "$TITLE" ]]; then
-              echo "Existing draft for ${TAG} has unexpected title: ${RELEASE_NAME}" >&2
+            if [[ "$RELEASE_NAME" != "$TITLE" || "$RELEASE_NOTES" != "$LOCAL_NOTES" ]]; then
+              echo "Existing draft for ${TAG} has mismatched title or release notes; refusing to resume." >&2
               exit 1
             fi
-            RESUMING_DRAFT=true
-            echo "Resuming existing draft release ${RELEASE_ID} for ${TAG}."
+            if [[ "$RELEASE_ASSET_COUNT" != "0" ]]; then
+              echo "Existing draft ${RELEASE_ID} for ${TAG} already has assets; inspect draft manually." >&2
+              exit 1
+            fi
+            echo "Resuming existing empty draft release ${RELEASE_ID} for ${TAG}."
           else
             gh release create "$TAG" \
               --draft \
@@ -237,17 +254,24 @@ jobs:
             echo "Created draft release ${RELEASE_ID} for ${TAG}."
           fi
 
-          UPLOAD_ARGS=()
-          if [[ "$RESUMING_DRAFT" == "true" ]]; then
-            UPLOAD_ARGS+=(--clobber)
+          UPLOAD_TARGET_JSON="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json databaseId,isDraft,tagName,name,body,assets)"
+          UPLOAD_TARGET_ID="$(jq -r '.databaseId' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_DRAFT="$(jq -r '.isDraft | tostring' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_TAG="$(jq -r '.tagName // ""' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_TITLE="$(jq -r '.name // ""' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_NOTES="$(jq -r '.body // ""' <<<"$UPLOAD_TARGET_JSON")"
+          UPLOAD_TARGET_ASSET_COUNT="$(jq -r '.assets | length' <<<"$UPLOAD_TARGET_JSON")"
+          if [[ "$UPLOAD_TARGET_ID" != "$RELEASE_ID" || "$UPLOAD_TARGET_DRAFT" != "true" || "$UPLOAD_TARGET_TAG" != "$TAG" || "$UPLOAD_TARGET_TITLE" != "$TITLE" || "$UPLOAD_TARGET_NOTES" != "$LOCAL_NOTES" || "$UPLOAD_TARGET_ASSET_COUNT" != "0" ]]; then
+            echo "Refusing to upload: ${TAG} is not the verified empty draft release ${RELEASE_ID}." >&2
+            exit 1
           fi
+
           gh release upload "$TAG" \
             "${APK_NAME}" \
             "${APK_CHECKSUM}" \
             "${SOURCE_NAME}" \
             "${SOURCE_CHECKSUM}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            "${UPLOAD_ARGS[@]}"
+            --repo "${GITHUB_REPOSITORY}"
 
           if ! verify_release_set "$RELEASE_ID" true; then
             echo "Draft release ${RELEASE_ID} did not pass asset verification; leaving it as a draft." >&2
