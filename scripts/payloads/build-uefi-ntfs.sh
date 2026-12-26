@@ -16,6 +16,7 @@ need touch
 src="$PAYLOAD_ROOT/sources/uefi-ntfs"
 out_file="$PAYLOAD_ROOT/out/assets/payloads/uefi/uefi-ntfs.img"
 image_size_kib="${RUFID_UEFI_NTFS_IMAGE_KIB:-16384}"
+source_date_epoch=315532800
 
 if [[ ! -d "$src/.git" ]]; then
   "$SCRIPT_DIR/fetch-sources.sh"
@@ -23,7 +24,7 @@ fi
 
 git -C "$src" checkout --detach "$UEFI_NTFS_REF"
 git -C "$src" submodule update --init --recursive
-make -C "$src"
+SOURCE_DATE_EPOCH="$source_date_epoch" make -B -C "$src"
 
 bootloader="$(find "$src" -type f \( -iname 'uefi-ntfs*.efi' -o -iname 'bootx64.efi' -o -iname 'boot.efi' \) | head -n 1)"
 if [[ -z "$bootloader" ]]; then
@@ -75,6 +76,7 @@ cat > "$out_file.source.txt" <<EOF
 Source: $UEFI_NTFS_REPO
 Ref: $UEFI_NTFS_REF
 Built EFI: $bootloader
+SOURCE_DATE_EPOCH: $source_date_epoch
 Optional driver dir: ${RUFID_EFI_DRIVER_DIR:-not provided}
 Output: payloads/uefi/uefi-ntfs.img
 EOF

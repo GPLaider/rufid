@@ -53,14 +53,14 @@ Payload packaging is enabled by default. Use `-Prufid.includePayloads=false` onl
 
 ## F-Droid Source-Staged Hashes
 
-- `uefi-ntfs.img`: `72683fa1250eeea772d3399277b434d4e55ba8dd0dc926e52d817e701fc2eb9e`
-- `freedos.img`: `88ea18d67f25214428179530a1c2aa8709a3a02cb7ef26912909781620f02f3d`
-- `freedos.7z`: `b51b5f4b462f895e3eb23bc906a18d42cdca9ee76de163ebdee6ef9f8c724c84`
-- `libwimutils.so` and `librufidwim.so`: generated per ABI by `scripts/payloads/build-wimlib-android.sh`; hash sidecars are written beside each staged library.
-- `arm64-v8a/lib7-Zip-JBinding.so`: `2280b9be611546af17fd65dea4e0ac144edaf73ed39d7c5007f536103bd0d406`
-- `armeabi-v7a/lib7-Zip-JBinding.so`: `4655970f797364b3f68c20e579a1815eaf6ea1d4a8220d3376fdf3d43a8ece7a`
-- `x86/lib7-Zip-JBinding.so`: `d754541ed462c7d30ae8e557ee0a61e53094ab9fbd8e14531ff58e10ac7b992d`
-- `x86_64/lib7-Zip-JBinding.so`: `853db8ac8d1d3e008bd985b35b889fa55f0e7533464ce48dcadb1899425fc528`
+Staged payload builds write authoritative `.sha256` sidecars beside each output.
+
+- `uefi-ntfs.img` source-built reference: `941943fc6cc686ab8ca7fe129004146a68cc943d8b34644de0d8f5ec8f8514c3`. This is the reproducible output of the pinned source build (`SOURCE_DATE_EPOCH=315532800`, `make -B`, Ubuntu 24.04 CI-equivalent MinGW toolchain, no optional driver). It contains an unsigned `boot.efi`, so it is not accepted as a signed Secure Boot payload.
+- `uefi-ntfs.img` historical signed reference: `72683fa1250eeea772d3399277b434d4e55ba8dd0dc926e52d817e701fc2eb9e`. This is the legacy signed X64 helper hash pinned by `UefiNtfsSecureBootVerifier`; it is not produced by the source build script.
+- `freedos.img` and `freedos.7z`: use the generated `freedos.img.sha256` and `freedos.7z.sha256` sidecars beside the staged files. Previously listed hardcoded values are historical.
+- `libwimutils.so`, `librufidwim.so`, and `lib7-Zip-JBinding.so`: generated per ABI by their build scripts; use the `.sha256` sidecar written beside each staged library. Previously listed hardcoded 7-Zip-JBinding values are historical.
+
+The instrumentation tests check written helper bytes separately from signed-payload classification, require the staged helper to match its `.sha256` sidecar and a known reference (with explicit `expectedSourceSha256` only for an alternate source toolchain), and reject changed helpers. These tests do not perform a physical Secure Boot test; a hash pin does not prove that a USB boots with Secure Boot enabled.
 
 The current FreeDOS image and archive are assembled from source-built FreeDOS artifacts. The official FreeDOS 1.4 LiteUSB distribution archive is used as the verified package/source input, with the upstream input hash recorded in `payloads/payloads.lock`.
 
