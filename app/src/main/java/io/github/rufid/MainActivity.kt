@@ -178,6 +178,26 @@ private data class PendingBackup(
     val device: UsbMassStorageDevice,
 )
 
+private data class PendingIsoConfirmation(
+    val identity: BackupIdentity,
+    val capacityBytes: Long,
+    val exportBytes: Long,
+)
+
+private data class PreparedWriteState(
+    val selectedImage: AndroidUriImageSource?,
+    val url: String,
+    val checksum: String,
+    val bootMode: BootMode,
+    val imageWriteMode: IsoWriteMode,
+    val windowsCustomizations: WindowsCustomizationOptions,
+    val autoVerifyAfterWrite: Boolean,
+    val activeTab: RufidTab,
+    val rawOption: Int?,
+    val statusMessage: String?,
+    val progressPercent: Int,
+)
+
 private sealed interface IoResult<out T> {
     data class Success<T>(val value: T) : IoResult<T>
     data object Cancelled : IoResult<Nothing>
@@ -192,6 +212,7 @@ class MainActivity : Activity() {
 
     private var selectedImage: AndroidUriImageSource? = null
     private var pendingBackup: PendingBackup? = null
+    private var pendingIsoConfirmation: PendingIsoConfirmation? = null
     private var explicitTarget: UsbTarget? = null
     @Volatile
     private var usbGeneration = 0
@@ -209,6 +230,13 @@ class MainActivity : Activity() {
     private var windowsCustomizations: WindowsCustomizationOptions = WindowsCustomizationOptions()
     private var activeTab: RufidTab = RufidTab.Write
     private var pendingExportTreeCallback: ((Uri) -> Unit)? = null
+    private var pendingActivityRequest: Int? = null
+    private var openDialogCount = 0
+    private var lastLocaleTag: String = ""
+    private var pendingLocaleRefresh = false
+    private var localeRefreshPosted = false
+    private var restoredUrl: String = ""
+    private var restoredChecksum: String = ""
     private var devices: List<UsbMassStorageDevice> = emptyList()
     @Volatile
     private var selectedDevice: UsbMassStorageDevice? = null
@@ -282,17 +310,27 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val restored = lastNonConfigurationInstance as? PreparedWriteState
+        restorePreparedState(restored)
+        lastLocaleTag = localeTag(resources.configuration)
         ui = uiPalette()
         styleSystemBars()
         usbManager = getSystemService(USB_SERVICE) as UsbManager
         registerUsbReceiver()
         setContentView(buildUi())
         refreshDevices()
+        if (restored != null) {
+            applyRestoredUi(restored)
+            if (restored.statusMessage != null) statusText.text = restored.statusMessage
+            progressBar.progress = restored.progressPercent.coerceIn(0, 100)
+        }
     }
 
     override fun onStart() {
         super.onStart()
         activityStarted = true
+        presentPendingIsoConfirmation()
+        scheduleLocaleRefreshIfIdle()
     }
 
     override fun onStop() {
@@ -303,8 +341,115 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         currentOperation?.cancel()
         pendingBackup = null
+        pendingIsoConfirmation = null
+        pendingExportTreeCallback = null
+        pendingActivityRequest = null
         runCatching { unregisterReceiver(usbPermissionReceiver) }
         super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val tag = localeTag(newConfig)
+        if (tag == lastLocaleTag) return
+        lastLocaleTag = tag
+        pendingLocaleRefresh = true
+        scheduleLocaleRefreshIfIdle()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRetainNonConfigurationInstance(): Any? {
+        val rawOption = if (Build.VERSION.SDK_INT >= 28) {
+            rawPicker?.let { picker ->
+                picker.selectedItemPosition.takeIf { it in 0..7 }
+            }
+        } else {
+            null
+        }
+        return PreparedWriteState(
+            selectedImage = selectedImage,
+            url = if (::urlInput.isInitialized) urlInput.text?.toString().orEmpty() else restoredUrl,
+            checksum = if (::checksumInput.isInitialized) {
+                checksumInput.text?.toString().orEmpty()
+            } else {
+                restoredChecksum
+            },
+            bootMode = bootMode,
+            imageWriteMode = imageWriteMode,
+            windowsCustomizations = windowsCustomizations,
+            autoVerifyAfterWrite = autoVerifyAfterWrite,
+            activeTab = activeTab,
+            rawOption = rawOption,
+            statusMessage = if (::statusText.isInitialized) statusText.text?.toString() else null,
+            progressPercent = if (::progressBar.isInitialized) progressBar.progress else 0,
+        )
+    }
+
+    private fun restorePreparedState(state: PreparedWriteState?) {
+        if (state == null) return
+        selectedImage = state.selectedImage
+        bootMode = state.bootMode
+        imageWriteMode = state.imageWriteMode
+        windowsCustomizations = state.windowsCustomizations
+        autoVerifyAfterWrite = state.autoVerifyAfterWrite
+        activeTab = state.activeTab
+        restoredUrl = state.url
+        restoredChecksum = state.checksum
+    }
+
+    private fun applyRestoredUi(state: PreparedWriteState) {
+        switchTab(state.activeTab)
+        val rawOption = state.rawOption
+        if (rawOption != null) {
+            rawPicker?.let { picker ->
+                if (rawOption in 0 until picker.count) {
+                    picker.setSelection(rawOption, false)
+                    picker.onItemSelectedListener?.onItemSelected(
+                        picker,
+                        null,
+                        rawOption,
+                        picker.getItemIdAtPosition(rawOption),
+                    )
+                }
+            }
+        }
+        renderSelection()
+    }
+
+    private fun localeTag(configuration: Configuration): String =
+        configuration.locales[0]?.toLanguageTag().orEmpty()
+
+    private fun isIdleForLocaleRefresh(): Boolean =
+        activityStarted &&
+            currentOperation == null &&
+            pendingBackup == null &&
+            pendingIsoConfirmation == null &&
+            pendingActivityRequest == null &&
+            pendingExportTreeCallback == null &&
+            openDialogCount == 0
+
+    private fun scheduleLocaleRefreshIfIdle() {
+        if (!pendingLocaleRefresh || localeRefreshPosted) return
+        localeRefreshPosted = true
+        main.post {
+            localeRefreshPosted = false
+            refreshForLocaleIfIdle()
+        }
+    }
+
+    private fun refreshForLocaleIfIdle() {
+        if (!pendingLocaleRefresh || isFinishing || isDestroyed) return
+        if (!isIdleForLocaleRefresh()) return
+        pendingLocaleRefresh = false
+        recreate()
+    }
+
+    private fun AlertDialog.trackedDialog(): AlertDialog = apply {
+        openDialogCount++
+        setOnDismissListener {
+            openDialogCount = (openDialogCount - 1).coerceAtLeast(0)
+            scheduleLocaleRefreshIfIdle()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -325,15 +470,22 @@ class MainActivity : Activity() {
     @Deprecated("Uses classic Activity result API to avoid adding dependencies.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (pendingActivityRequest == requestCode) pendingActivityRequest = null
         if (requestCode == REQ_CREATE_BACKUP) {
             handleBackupPickerResult(resultCode, data?.data)
+            scheduleLocaleRefreshIfIdle()
             return
         }
-        if (resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) {
+            if (requestCode == REQ_PICK_RECOVERY_EXPORT_TREE) pendingExportTreeCallback = null
+            scheduleLocaleRefreshIfIdle()
+            return
+        }
 
         safeAction(getString(R.string.main_action_handling_document)) {
             val uri = data?.data
             if (uri == null) {
+                if (requestCode == REQ_PICK_RECOVERY_EXPORT_TREE) pendingExportTreeCallback = null
                 setStatus(getString(R.string.main_no_document_uri))
                 return@safeAction
             }
@@ -363,6 +515,7 @@ class MainActivity : Activity() {
                 }
             }
         }
+        scheduleLocaleRefreshIfIdle()
     }
 
     @Suppress("DEPRECATION")
@@ -466,6 +619,7 @@ class MainActivity : Activity() {
                 inputType = InputType.TYPE_TEXT_VARIATION_URI
                 textSize = 14f
                 setSingleLine(true)
+                setText(restoredUrl)
                 setTextColor(ui.text)
                 setHintTextColor(ui.muted)
                 background = roundedDrawable(ui.field, ui.stroke, dp(8))
@@ -484,6 +638,7 @@ class MainActivity : Activity() {
                 inputType = InputType.TYPE_TEXT_VARIATION_URI
                 textSize = 14f
                 setSingleLine(true)
+                setText(restoredChecksum)
                 setTextColor(ui.text)
                 setHintTextColor(ui.muted)
                 background = roundedDrawable(ui.field, ui.stroke, dp(8))
@@ -588,6 +743,7 @@ class MainActivity : Activity() {
                     textSize = 12.5f
                     setTextColor(ui.text)
                     buttonTintList = ColorStateList.valueOf(ui.primary)
+                    isChecked = windowsCustomizations.bypassHardwareRequirements
                     setOnCheckedChangeListener { _, c ->
                         windowsCustomizations = windowsCustomizations.copy(bypassHardwareRequirements = c)
                     }
@@ -597,6 +753,7 @@ class MainActivity : Activity() {
                     textSize = 12.5f
                     setTextColor(ui.text)
                     buttonTintList = ColorStateList.valueOf(ui.primary)
+                    isChecked = windowsCustomizations.bypassOnlineAccount
                     setOnCheckedChangeListener { _, c ->
                         windowsCustomizations = windowsCustomizations.copy(bypassOnlineAccount = c)
                     }
@@ -606,6 +763,7 @@ class MainActivity : Activity() {
                     textSize = 12.5f
                     setTextColor(ui.text)
                     buttonTintList = ColorStateList.valueOf(ui.primary)
+                    isChecked = windowsCustomizations.disableBitLocker
                     setOnCheckedChangeListener { _, c ->
                         windowsCustomizations = windowsCustomizations.copy(disableBitLocker = c)
                     }
@@ -615,6 +773,7 @@ class MainActivity : Activity() {
                     textSize = 12.5f
                     setTextColor(ui.text)
                     buttonTintList = ColorStateList.valueOf(ui.primary)
+                    isChecked = windowsCustomizations.skipPrivacyQuestions
                     setOnCheckedChangeListener { _, c ->
                         windowsCustomizations = windowsCustomizations.copy(skipPrivacyQuestions = c)
                     }
@@ -688,6 +847,7 @@ class MainActivity : Activity() {
         override fun showMessage(title: String, message: String) = this@MainActivity.showMessage(title, message)
         override fun requestExportTree(onTreeSelected: (Uri) -> Unit) {
             pendingExportTreeCallback = onTreeSelected
+            pendingActivityRequest = REQ_PICK_RECOVERY_EXPORT_TREE
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                 addFlags(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -772,6 +932,7 @@ class MainActivity : Activity() {
             }
             .setNegativeButton(R.string.main_dialog_cancel, null)
             .show()
+            .trackedDialog()
     }
 
     private fun applyLanguageChoice(tag: String) {
@@ -784,7 +945,7 @@ class MainActivity : Activity() {
     }
 
     private fun canChangeLanguage(): Boolean =
-        currentOperation == null && pendingBackup == null
+        currentOperation == null && pendingBackup == null && pendingIsoConfirmation == null
 
     private fun statusPanel(): View =
         LinearLayout(this).apply {
@@ -1127,6 +1288,7 @@ class MainActivity : Activity() {
             type = "*/*"
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
+        pendingActivityRequest = REQ_PICK_IMAGE
         startActivityForResult(intent, REQ_PICK_IMAGE)
     }
 
@@ -1158,6 +1320,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     internal fun backupFormatLabels(): Array<String> = arrayOf(
@@ -1250,7 +1413,6 @@ class MainActivity : Activity() {
                                 )
                             } else {
                                 showIsoExportConfirmation(
-                                    device = device,
                                     identity = identity,
                                     capacityBytes = preflight.capacityBytes,
                                     exportBytes = exportBytes,
@@ -1290,33 +1452,51 @@ class MainActivity : Activity() {
     }
 
     private fun showIsoExportConfirmation(
-        device: UsbMassStorageDevice,
         identity: BackupIdentity,
         capacityBytes: Long,
         exportBytes: Long,
     ) {
         if (isFinishing || isDestroyed || pendingBackup != null) return
         val size = getString(R.string.backup_size_with_bytes, ByteFormatter.format(exportBytes), exportBytes)
-        val fileName = BackupFormat.IsoVolume.suggestedFileName
         showBackupStatus(getString(R.string.backup_status_iso_ready, identity.label, size))
-        if (!activityStarted) return
+        pendingIsoConfirmation = PendingIsoConfirmation(identity, capacityBytes, exportBytes)
+        if (activityStarted) presentPendingIsoConfirmation()
+    }
+
+    private fun presentPendingIsoConfirmation() {
+        val pending = pendingIsoConfirmation ?: return
+        if (isFinishing || isDestroyed || !activityStarted) return
+        if (pendingBackup != null || currentOperation != null) return
+        pendingIsoConfirmation = null
+        val device = selectedDevice
+        if (device == null || !backupIdentityStillValid(device, pending.identity)) {
+            showBackupStatus(getString(R.string.backup_error_usb_changed, pending.identity.label))
+            return
+        }
+        val size = getString(
+            R.string.backup_size_with_bytes,
+            ByteFormatter.format(pending.exportBytes),
+            pending.exportBytes,
+        )
+        val fileName = BackupFormat.IsoVolume.suggestedFileName
         showIsoExportConfirmationDialog(
             deviceDescription = device.description(),
             size = size,
             fileName = fileName,
             onConfirm = {
-                if (!isFinishing && !isDestroyed) {
-                    if (!backupIdentityStillValid(device, identity)) {
-                        showBackupStatus(getString(R.string.backup_error_usb_changed, identity.label))
+                if (!isFinishing && !isDestroyed && pendingBackup == null && currentOperation == null) {
+                    val currentDevice = selectedDevice
+                    if (currentDevice == null || !backupIdentityStillValid(currentDevice, pending.identity)) {
+                        showBackupStatus(getString(R.string.backup_error_usb_changed, pending.identity.label))
                     } else {
                         launchBackupPicker(
                             request = BackupRequest(
                                 format = BackupFormat.IsoVolume,
-                                identity = identity,
-                                capacityBytes = capacityBytes,
-                                exportByteCount = exportBytes,
+                                identity = pending.identity,
+                                capacityBytes = pending.capacityBytes,
+                                exportByteCount = pending.exportBytes,
                             ),
-                            device = device,
+                            device = currentDevice,
                         )
                     }
                 }
@@ -1337,9 +1517,11 @@ class MainActivity : Activity() {
             .setPositiveButton(getString(R.string.backup_action_choose_iso)) { _, _ -> onConfirm() }
             .setOnCancelListener { cancelIsoExport() }
             .show()
+            .trackedDialog()
     }
 
     private fun cancelIsoExport() {
+        pendingIsoConfirmation = null
         if (!isFinishing && !isDestroyed) {
             showBackupStatus(getString(R.string.backup_status_cancelled_clean))
         }
@@ -1354,6 +1536,7 @@ class MainActivity : Activity() {
             .setMessage(getString(R.string.backup_iso_unsupported_message, device.description()))
             .setPositiveButton(getString(R.string.main_dialog_ok), null)
             .show()
+            .trackedDialog()
     }
 
     private fun launchBackupPicker(request: BackupRequest, device: UsbMassStorageDevice) {
@@ -1367,6 +1550,7 @@ class MainActivity : Activity() {
             return
         }
         pendingBackup = PendingBackup(request, device)
+        pendingActivityRequest = REQ_CREATE_BACKUP
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/octet-stream"
@@ -1377,6 +1561,7 @@ class MainActivity : Activity() {
             startActivityForResult(intent, REQ_CREATE_BACKUP)
         } catch (error: Throwable) {
             pendingBackup = null
+            pendingActivityRequest = null
             LastErrorReport.write(this, getString(R.string.main_action_backup_usb_to_image), error)
             showBackupStatus(
                 getString(
@@ -1669,6 +1854,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     private fun requestSelectedUsbPermission() {
@@ -1792,6 +1978,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     private fun writeImage(
@@ -2106,8 +2293,9 @@ class MainActivity : Activity() {
                         }
                         .setNegativeButton(getString(R.string.main_dialog_cancel), null)
                         .show()
+                        .trackedDialog()
                 }
-            }.show()
+            }.show().trackedDialog()
     }
 
     private fun runDirectReadCheck(device: UsbMassStorageDevice) {
@@ -2280,6 +2468,7 @@ class MainActivity : Activity() {
             }
             .setNegativeButton(getString(R.string.main_dialog_clear)) { _, _ -> UsbReports.clear(this) }
             .show()
+            .trackedDialog()
     }
 
     private fun verifySelectedImage() {
@@ -2455,6 +2644,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     private fun downloadToUsb(url: String, expectedSha256: String?, device: UsbMassStorageDevice) {
@@ -2688,6 +2878,7 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
+        dialog.trackedDialog()
     }
 
     private fun reinitializeUsb(device: UsbMassStorageDevice, fileSystemType: FileSystemType) {
@@ -2784,6 +2975,7 @@ class MainActivity : Activity() {
             .setNeutralButton(getString(R.string.main_dialog_inspect_usb)) { _, _ -> inspectBootMedia() }
             .setPositiveButton(getString(R.string.main_action_read_benchmark)) { _, _ -> runReadBenchmark() }
             .show()
+            .trackedDialog()
     }
 
     private fun previewWindowsHelper() {
@@ -2883,6 +3075,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     private fun inspectBootMedia() {
@@ -3002,6 +3195,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     private fun selectOfficialImage(image: OfficialImage) {
@@ -3024,6 +3218,7 @@ class MainActivity : Activity() {
                     openUrl(image.pageUrl)
                 }
                 .show()
+                .trackedDialog()
             return
         }
 
@@ -3104,6 +3299,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     private fun writeUefiNtfsHelper(device: UsbMassStorageDevice) {
@@ -3211,6 +3407,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+            .trackedDialog()
     }
 
     private fun writeFreeDosImage(device: UsbMassStorageDevice, imageSize: Long) {
@@ -3263,6 +3460,7 @@ class MainActivity : Activity() {
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
             )
         }
+        pendingActivityRequest = REQ_PICK_EXTRACT_TREE
         startActivityForResult(intent, REQ_PICK_EXTRACT_TREE)
     }
 
@@ -3383,6 +3581,7 @@ class MainActivity : Activity() {
                 if (currentOperation === token) currentOperation = null
                 if (isFinishing || isDestroyed) return@post
                 onCompleted(outcome)
+                scheduleLocaleRefreshIfIdle()
             }
         }.start()
     }
@@ -3423,6 +3622,7 @@ class MainActivity : Activity() {
             .setMessage(message)
             .setPositiveButton(getString(R.string.main_dialog_ok), null)
             .show()
+            .trackedDialog()
     }
 
     private fun showLastErrorReport() {

@@ -72,6 +72,30 @@ object AppLanguages {
         supported.forEach { add(Choice(it.tag, it.nativeName)) }
     }
 
+    fun migrateLegacySelection(context: Context) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val manager = runCatching {
+            context.getSystemService(LocaleManager::class.java)
+        }.getOrNull() ?: return
+        val prefs = preferences(context)
+        if (!prefs.contains(KEY_SELECTED)) return
+        val platform = runCatching { manager.applicationLocales }.getOrNull() ?: return
+        val editor = prefs.edit()
+        if (!platform.isEmpty) {
+            editor.remove(KEY_SELECTED).apply()
+            return
+        }
+        val normalized = normalizeTag(prefs.getString(KEY_SELECTED, null))
+        if (normalized.isEmpty()) {
+            editor.remove(KEY_SELECTED).apply()
+            return
+        }
+        val migrated = runCatching {
+            manager.applicationLocales = LocaleList.forLanguageTags(normalized)
+        }.isSuccess
+        if (migrated) editor.remove(KEY_SELECTED).apply()
+    }
+
     fun saveSelection(context: Context, tag: String) {
         val normalized = normalizeTag(tag)
         val editor = preferences(context).edit()
