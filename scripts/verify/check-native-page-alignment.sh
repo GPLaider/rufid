@@ -16,11 +16,82 @@ checked=0
 
 check_so() {
   local name="$1" file="$2"
-  local bad
-  bad="$(readelf -lW "$file" 2>/dev/null \
-    | awk '$1 == "LOAD" && strtonum($NF) % '"$REQUIRED_ALIGN"' != 0 { print $NF }')"
-  if [[ -n "$bad" ]]; then
-    echo "FAIL $name: LOAD alignment ${bad//$'\n'/ }(need 0x$(printf %x "$REQUIRED_ALIGN"))" >&2
+  local out msg
+  if ! out="$(readelf -lW "$file" 2>/dev/null)"; then
+    echo "FAIL $name: readelf failed to parse $file" >&2
+    fail=1
+    return
+  fi
+  if [[ -z "$out" ]]; then
+    echo "FAIL $name: readelf produced no output for $file" >&2
+    fail=1
+    return
+  fi
+  # Portable awk: no strtonum/gawk extensions, handles hex and decimal alignments
+  # from both GNU readelf and NDK llvm-readelf. Fails closed on malformed or missing LOAD rows.
+  if ! msg="$(
+    awk -v req="$REQUIRED_ALIGN" '
+      function hexval(s,    i, n, c, d, v) {
+        n = length(s)
+        if (n == 0) return -1
+        v = 0
+        for (i = 1; i <= n; i++) {
+          c = substr(s, i, 1)
+          if (c >= "0" && c <= "9") d = c + 0
+          else if (c >= "a" && c <= "f") d = index("abcdef", c) + 9
+          else if (c >= "A" && c <= "F") d = index("ABCDEF", c) + 9
+          else return -1
+          v = v * 16 + d
+        }
+        return v
+      }
+      function parse_uint(s,    v) {
+        if (s ~ /^0[xX][0-9a-fA-F]+$/) {
+          v = hexval(substr(s, 3))
+        } else if (s ~ /^[0-9]+$/) {
+          v = s + 0
+        } else {
+          return -1
+        }
+        return v
+      }
+      function is_uint(s) {
+        return s ~ /^(0[xX][0-9a-fA-F]+|[0-9]+)$/
+      }
+      $1 == "LOAD" {
+        rows++
+        if (NF < 7) {
+          print "malformed LOAD program header (too few fields): " $0
+          bad = 1
+          next
+        }
+        for (i = 2; i <= 6; i++) {
+          if (!is_uint($i)) {
+            print "malformed LOAD program header (bad field " i "): " $0
+            bad = 1
+            next
+          }
+        }
+        a = $NF
+        v = parse_uint(a)
+        if (v < 0) {
+          print "malformed LOAD alignment (" a "): " $0
+          bad = 1
+        } else if (v <= 0 || v % req != 0) {
+          print "LOAD alignment " a " (need 0x" sprintf("%x", req) "): " $0
+          bad = 1
+        }
+      }
+      END {
+        if (rows == 0) {
+          print "no LOAD program headers found"
+          exit 2
+        }
+        if (bad) exit 1
+      }
+    ' <<<"$out"
+  )"; then
+    echo "FAIL $name: ${msg//$'\n'/; } ($file)" >&2
     fail=1
   else
     checked=$((checked + 1))
