@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_release_windows">Microsoft 공식 다운로드 페이지</string>
+    <string name="catalog_note_windows">Microsoft는 언어와 세션마다 ISO 링크가 따로 있습니다. 공식 페이지에서 ISO를 내려받은 뒤 Rufid에서 선택하세요.</string>
+    <string name="catalog_release_ubuntu">26.04 LTS amd64</string>
+    <string name="catalog_note_ubuntu">Ubuntu 공식 이미지입니다. Rufid가 직접 내려받고 공식 매니페스트에서 SHA-256을 채웁니다.</string>
+    <string name="catalog_release_fedora">x86_64</string>
+    <string name="catalog_note_fedora">공식 페이지에서 미러를 고르고 최신 체크섬을 확인하세요.</string>
+    <string name="catalog_release_debian">amd64</string>
+    <string name="catalog_note_debian">작은 Debian 설치 이미지입니다. 공식 다운로드 페이지에서 amd64 netinst 이미지를 고르세요.</string>
+    <string name="catalog_release_mint">22.3 Zena 64비트</string>
+    <string name="catalog_note_mint">Linux Mint 공식 이미지입니다. Rufid가 직접 내려받고 미러 매니페스트에서 SHA-256을 채웁니다.</string>
+    <string name="catalog_release_arch">x86_64</string>
+    <string name="catalog_note_arch">Arch Linux 공식 설치 이미지입니다. 다운로드 페이지에서 미러를 고르세요.</string>
+    <string name="catalog_release_opensuse">DVD x86_64</string>
+    <string name="catalog_note_opensuse">openSUSE Tumbleweed 공식 설치 이미지입니다. 다운로드 페이지에서 DVD 이미지를 고르세요.</string>
+    <string name="catalog_release_alpine">x86_64</string>
+    <string name="catalog_note_alpine">복구 셸과 최소 설치용 작은 이미지입니다. 공식 다운로드 페이지에서 Standard 이미지를 고르세요.</string>
+    <string name="catalog_release_systemrescue">x86_64 복구용 라이브 ISO</string>
+    <string name="catalog_note_systemrescue">GParted, fsck, ddrescue, chroot가 들어간 Arch 기반 복구 도구 모음입니다. 공식 다운로드 페이지에서 x86_64 라이브 ISO를 고르세요.</string>
+    <string name="catalog_release_gparted">파티션 작업용 라이브 ISO</string>
+    <string name="catalog_note_gparted">디스크 파티션 분할과 크기 조절용 부팅 환경입니다. 공식 다운로드 페이지에서 라이브 ISO를 고르세요.</string>
+    <string name="catalog_release_clonezilla">디스크 복제용 라이브 ISO</string>
+    <string name="catalog_note_clonezilla">디스크와 파티션 이미징·복제용 오픈소스 복구 환경입니다. 공식 다운로드 페이지에서 라이브 ISO를 고르세요.</string>
+    <string name="catalog_release_memtest">오픈소스 메모리 검사 도구</string>
+    <string name="catalog_note_memtest">BIOS와 UEFI에서 x86/x86_64 RAM을 검사하는 GPL 부팅 이미지입니다. 공식 페이지에서 이미지를 고르세요.</string>
+    <string name="catalog_error_invalid_sha256">SHA-256은 64자리 16진수(0-9, a-f)여야 합니다.</string>
+</resources>

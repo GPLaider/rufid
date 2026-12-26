@@ -2379,8 +2379,8 @@ class MainActivity : Activity() {
         }
         val checksum = try {
             DirectDownloadWriter.normalizeSha256(checksumInput.text?.toString())
-        } catch (error: IllegalArgumentException) {
-            setStatus(error.message ?: getString(R.string.main_error_invalid_sha256))
+        } catch (_: IllegalArgumentException) {
+            setStatus(getString(R.string.catalog_error_invalid_sha256))
             return
         }
         if (!usbManager.hasPermission(device.device)) {
@@ -2929,7 +2929,9 @@ class MainActivity : Activity() {
     }
 
     private fun showOfficialImages() {
-        val labels = OfficialImageCatalog.current.map { it.pickerLabel }.toTypedArray()
+        val labels = OfficialImageCatalog.current.map { image ->
+            "${image.name}\n${getString(image.releaseRes)}"
+        }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.main_select_current_iso_title))
             .setItems(labels) { _, which ->
@@ -2941,6 +2943,8 @@ class MainActivity : Activity() {
     }
 
     private fun selectOfficialImage(image: OfficialImage) {
+        val release = getString(image.releaseRes)
+        val note = getString(image.noteRes)
         val directUrl = image.directImageUrl
         if (directUrl == null) {
             AlertDialog.Builder(this)
@@ -2948,18 +2952,12 @@ class MainActivity : Activity() {
                 .setMessage(
                     getString(
                         R.string.main_official_image_page_details,
-                        image.release,
-                        image.note,
+                        release,
+                        note,
                         image.pageUrl,
                     ),
                 )
                 .setNegativeButton(getString(R.string.main_dialog_cancel), null)
-                .setNeutralButton(getString(R.string.main_dialog_use_page_url)) { _, _ ->
-                    bootMode = BootMode.Url
-                    urlInput.setText(image.pageUrl)
-                    renderBootSelection()
-                    setStatus(getString(R.string.main_status_official_page_url_selected, image.name))
-                }
                 .setPositiveButton(getString(R.string.main_dialog_open_official_page)) { _, _ ->
                     openUrl(image.pageUrl)
                 }
@@ -2970,6 +2968,7 @@ class MainActivity : Activity() {
         bootMode = BootMode.Url
         urlInput.setText(directUrl)
         checksumInput.setText("")
+        val checksumBeforeFetch = checksumInput.text?.toString().orEmpty()
         renderBootSelection()
         val checksumUrl = image.checksumUrl
         if (checksumUrl != null) {
@@ -2979,11 +2978,17 @@ class MainActivity : Activity() {
                     ChecksumManifestParser.fetchSha256ForImage(checksumUrl, directUrl)
                 }.getOrNull()
                 main.post {
-                    if (isDestroyed) return@post
-                    if (resolved != null && urlInput.text?.toString() == directUrl) {
+                    if (isFinishing || isDestroyed) return@post
+                    val operationActive = currentOperation != null || pendingBackup != null
+                    val sameUrl = urlInput.text?.toString() == directUrl
+                    val checksumUntouched =
+                        checksumInput.text?.toString().orEmpty() == checksumBeforeFetch
+                    if (resolved != null && sameUrl && checksumUntouched) {
                         checksumInput.setText(resolved)
-                        setStatus(getString(R.string.main_status_url_and_sha256_loaded, image.name))
-                    } else {
+                        if (!operationActive) {
+                            setStatus(getString(R.string.main_status_url_and_sha256_loaded, image.name))
+                        }
+                    } else if (!operationActive) {
                         setStatus(getString(R.string.main_status_iso_url_selected, image.name))
                     }
                 }
@@ -2994,12 +2999,12 @@ class MainActivity : Activity() {
         val message = if (checksumUrl != null) {
             getString(
                 R.string.main_official_image_copied_with_checksum,
-                image.release,
+                release,
                 checksumUrl,
-                image.note,
+                note,
             )
         } else {
-            getString(R.string.main_official_image_copied, image.release, image.note)
+            getString(R.string.main_official_image_copied, release, note)
         }
         showMessage(image.name, message)
     }

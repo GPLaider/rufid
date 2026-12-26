@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_release_windows">Microsoft 官方下载页面</string>
+    <string name="catalog_note_windows">Microsoft 会按语言和会话提供不同的 ISO 链接。请打开官方页面下载 ISO，然后在 Rufid 中选择它。</string>
+    <string name="catalog_release_ubuntu">26.04 LTS amd64</string>
+    <string name="catalog_note_ubuntu">Ubuntu 官方镜像。Rufid 会直接下载，并从官方清单中填入 SHA-256。</string>
+    <string name="catalog_release_fedora">x86_64</string>
+    <string name="catalog_note_fedora">打开官方页面，选择镜像源并获取最新校验和。</string>
+    <string name="catalog_release_debian">amd64</string>
+    <string name="catalog_note_debian">小巧的 Debian 安装镜像。请在官方下载页面选择 amd64 netinst 镜像。</string>
+    <string name="catalog_release_mint">22.3 Zena 64 位</string>
+    <string name="catalog_note_mint">Linux Mint 官方镜像。Rufid 会直接下载，并从镜像源清单中填入 SHA-256。</string>
+    <string name="catalog_release_arch">x86_64</string>
+    <string name="catalog_note_arch">Arch Linux 官方安装镜像。请打开下载页面并选择镜像源。</string>
+    <string name="catalog_release_opensuse">DVD x86_64</string>
+    <string name="catalog_note_opensuse">openSUSE Tumbleweed 官方安装镜像。请打开下载页面并选择 DVD 镜像。</string>
+    <string name="catalog_release_alpine">x86_64</string>
+    <string name="catalog_note_alpine">用于救援终端和最小安装的小巧镜像。请打开官方下载页面并选择 Standard 镜像。</string>
+    <string name="catalog_release_systemrescue">x86_64 救援 Live ISO</string>
+    <string name="catalog_note_systemrescue">基于 Arch 的恢复工具集，含 GParted、fsck、ddrescue 和 chroot。请在官方下载页面选择 x86_64 Live ISO。</string>
+    <string name="catalog_release_gparted">分区工具 Live ISO</string>
+    <string name="catalog_note_gparted">用于磁盘分区和调整大小的可启动环境。请在官方下载页面选择 Live ISO。</string>
+    <string name="catalog_release_clonezilla">磁盘克隆 Live ISO</string>
+    <string name="catalog_note_clonezilla">用于磁盘和分区镜像与克隆的开源恢复环境。请在官方下载页面选择 Live ISO。</string>
+    <string name="catalog_release_memtest">开源内存检测工具</string>
+    <string name="catalog_note_memtest">在 BIOS 和 UEFI 下检测 x86/x86_64 RAM 的 GPL 启动镜像。请在官方页面选择镜像。</string>
+    <string name="catalog_error_invalid_sha256">SHA-256 必须正好是 64 个十六进制字符（0-9、a-f）。</string>
+</resources>

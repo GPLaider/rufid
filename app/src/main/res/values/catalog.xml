@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_release_windows">Official Microsoft download page</string>
+    <string name="catalog_note_windows">Microsoft gives each language and session its own ISO link. Open the official page, download the ISO, then choose it in Rufid.</string>
+    <string name="catalog_release_ubuntu">26.04 LTS amd64</string>
+    <string name="catalog_note_ubuntu">Official Ubuntu image. Rufid downloads it directly and fills in the SHA-256 from the release manifest.</string>
+    <string name="catalog_release_fedora">x86_64</string>
+    <string name="catalog_note_fedora">Open the official page to choose a mirror and get current checksums.</string>
+    <string name="catalog_release_debian">amd64</string>
+    <string name="catalog_note_debian">Small Debian installer. Choose the amd64 netinst image on the official download page.</string>
+    <string name="catalog_release_mint">22.3 Zena 64-bit</string>
+    <string name="catalog_note_mint">Official Linux Mint image. Rufid downloads it directly and fills in the SHA-256 from the mirror manifest.</string>
+    <string name="catalog_release_arch">x86_64</string>
+    <string name="catalog_note_arch">Official Arch Linux installer. Open the download page and choose a mirror.</string>
+    <string name="catalog_release_opensuse">DVD x86_64</string>
+    <string name="catalog_note_opensuse">Official openSUSE Tumbleweed installer. Open the download page and choose the DVD image.</string>
+    <string name="catalog_release_alpine">x86_64</string>
+    <string name="catalog_note_alpine">Small image for rescue shells and minimal installs. Open the official downloads page and choose the Standard image.</string>
+    <string name="catalog_release_systemrescue">x86_64 live rescue ISO</string>
+    <string name="catalog_note_systemrescue">Arch-based recovery toolkit with GParted, fsck, ddrescue, and chroot. Choose the x86_64 live ISO on the official download page.</string>
+    <string name="catalog_release_gparted">Partitioning live ISO</string>
+    <string name="catalog_note_gparted">Bootable disk partitioning and resizing tool. Choose the live ISO on the official download page.</string>
+    <string name="catalog_release_clonezilla">Disk cloning live ISO</string>
+    <string name="catalog_note_clonezilla">Open-source tool for disk and partition images and clones. Choose the live ISO on the official download page.</string>
+    <string name="catalog_release_memtest">Open-source memory tester</string>
+    <string name="catalog_note_memtest">GPL boot image that tests x86/x86_64 RAM on BIOS and UEFI. Choose the image on the official page.</string>
+    <string name="catalog_error_invalid_sha256">SHA-256 must be exactly 64 hex digits (0-9, a-f).</string>
+</resources>
