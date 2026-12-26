@@ -93,4 +93,78 @@ class RufidBotRegressionTest {
         assertEquals(0x8000_0000L, ex.residue)
         assertTrue(ex.message!!.contains("residue=${0x8000_0000L}"))
     }
+
+    @Test
+    fun strictDefaultRequiresControlReset() {
+        val pipe = FakeUsbStoragePipe().apply { resetControlResult = -1 }
+        val disk = ScsiBlockDevice(pipe)
+        try {
+            disk.init()
+            fail("expected IOException")
+        } catch (error: IOException) {
+            assertTrue(error.message!!.contains("MASS_STORAGE_RESET"))
+            assertTrue(error.message!!.contains("result=-1"))
+        }
+        assertTrue(pipe.controlTransfers.any { it.request == BulkOnlyConstants.MASS_STORAGE_RESET })
+        assertTrue(pipe.commands.isEmpty())
+        assertTrue(pipe.released)
+        assertTrue(pipe.closed)
+    }
+
+    @Test
+    fun probeFirstSucceedsWithoutWritesOrControlReset() {
+        val pipe = FakeUsbStoragePipe().apply { resetControlResult = -1 }
+        val disk = ScsiBlockDevice(pipe, ScsiBlockDeviceConfig(probeBeforeReset = true))
+        try {
+            disk.init()
+            assertEquals(524288L, disk.sizeBytes)
+        } finally {
+            disk.close()
+        }
+        assertTrue(pipe.controlTransfers.isEmpty())
+        assertEquals(
+            listOf(Scsi.TEST_UNIT_READY, Scsi.READ_CAPACITY_10),
+            pipe.commands.map { it.opcode },
+        )
+        assertTrue(pipe.outChunkSizes.isEmpty())
+        assertEquals(0, pipe.flushCount)
+    }
+
+    @Test
+    fun probeFirstStillRequiresResetOnNonDefaultAlternate() {
+        val pipe = FakeUsbStoragePipe(alternateSetting = 1).apply { resetControlResult = -1 }
+        val disk = ScsiBlockDevice(pipe, ScsiBlockDeviceConfig(probeBeforeReset = true))
+        try {
+            disk.init()
+            fail("expected IOException")
+        } catch (error: IOException) {
+            assertTrue(error.message!!.contains("MASS_STORAGE_RESET"))
+        }
+        assertTrue(pipe.controlTransfers.any { it.request == BulkOnlyConstants.MASS_STORAGE_RESET })
+        assertTrue(pipe.commands.isEmpty())
+    }
+
+    @Test
+    fun probeFirstTransportFaultFailsClosedWhenResetFails() {
+        val pipe = FakeUsbStoragePipe().apply {
+            resetControlResult = -1
+            bulkOutOverrides.add { _, _, _ -> -1 }
+        }
+        val disk = ScsiBlockDevice(pipe, ScsiBlockDeviceConfig(probeBeforeReset = true))
+        try {
+            disk.init()
+            fail("expected IOException")
+        } catch (error: IOException) {
+            assertTrue(error.message!!.contains("CBW transfer failed"))
+        }
+        assertTrue(pipe.controlTransfers.any { it.request == BulkOnlyConstants.MASS_STORAGE_RESET })
+        assertTrue(disk.isFaulted)
+        assertTrue(pipe.released)
+        assertTrue(pipe.closed)
+        try {
+            disk.read(ByteArray(512), 0, 512)
+            fail("expected IOException")
+        } catch (_: IOException) {
+        }
+    }
 }
