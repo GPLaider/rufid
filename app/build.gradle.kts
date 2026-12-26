@@ -72,8 +72,8 @@ android {
         applicationId = "io.github.rufid"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.0"
+        versionCode = 8
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "INCLUDE_PAYLOADS", includePayloads.get().toString())
         buildConfigField("boolean", "NATIVE_READBACK", nativeReadback.toString())
