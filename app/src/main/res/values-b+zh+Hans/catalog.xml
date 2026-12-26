@@ -3,13 +3,13 @@
     <string name="catalog_release_windows">Microsoft 官方下载页面</string>
     <string name="catalog_note_windows">Microsoft 会按语言和会话提供不同的 ISO 链接。请打开官方页面下载 ISO，然后在 Rufid 中选择它。</string>
     <string name="catalog_release_ubuntu">26.04 LTS amd64</string>
-    <string name="catalog_note_ubuntu">Ubuntu 官方镜像。Rufid 会直接下载，并从官方清单中填入 SHA-256。</string>
+    <string name="catalog_note_ubuntu">Ubuntu 官方镜像。Rufid 会尝试从官方源获取 SHA-256。选择它不会开始下载 ISO。</string>
     <string name="catalog_release_fedora">x86_64</string>
     <string name="catalog_note_fedora">打开官方页面，选择镜像源并获取最新校验和。</string>
     <string name="catalog_release_debian">amd64</string>
     <string name="catalog_note_debian">小巧的 Debian 安装镜像。请在官方下载页面选择 amd64 netinst 镜像。</string>
     <string name="catalog_release_mint">22.3 Zena 64 位</string>
-    <string name="catalog_note_mint">Linux Mint 官方镜像。Rufid 会直接下载，并从镜像源清单中填入 SHA-256。</string>
+    <string name="catalog_note_mint">Linux Mint 官方镜像。Rufid 会尝试从官方源获取 SHA-256。选择它不会开始下载 ISO。</string>
     <string name="catalog_release_arch">x86_64</string>
     <string name="catalog_note_arch">Arch Linux 官方安装镜像。请打开下载页面并选择镜像源。</string>
     <string name="catalog_release_opensuse">DVD x86_64</string>
@@ -24,8 +24,8 @@
     <string name="catalog_note_clonezilla">用于磁盘和分区镜像与克隆的开源恢复环境。请在官方下载页面选择 Live ISO。</string>
     <string name="catalog_release_memtest">开源内存检测工具</string>
     <string name="catalog_note_memtest">在 BIOS 和 UEFI 下检测 x86/x86_64 RAM 的 GPL 启动镜像。请在官方页面选择镜像。</string>
-    <string name="catalog_error_invalid_sha256">SHA-256 必须正好是 64 个十六进制字符（0-9、a-f）。</string>
+    <string name="catalog_error_invalid_sha256">SHA-256 必须正好是 64 个十六进制字符（0–9、a–f）。</string>
     <string name="catalog_error_html_landing_page">此 URL 返回了 HTML 页面，不是镜像。请使用镜像的直接 URL。未向 USB 写入任何数据。</string>
-    <string name="catalog_download_confirm_sha_verify">已设置 SHA-256。Rufid 只会在写入数据后校验。如果 SHA-256 不匹配，USB 驱动器可能无法使用。</string>
-    <string name="catalog_download_confirm_sha_missing">未设置 SHA-256。写入后不会校验。</string>
+    <string name="catalog_download_confirm_sha_verify">已设置 SHA-256 校验和。写入后，Rufid 会将它与下载的数据流比较，而不是从 USB 回读。如果不匹配，USB 驱动器可能无法使用。</string>
+    <string name="catalog_download_confirm_sha_missing">未设置 SHA-256 校验和。Rufid 无法比较，因此不会验证写入内容。</string>
 </resources>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="backup_format_iso">ISO 볼륨 추출 (.iso)</string>
+    <string name="backup_format_iso">ISO 볼륨 추출(.iso)</string>
     <string name="backup_title_checking_usb">USB 백업 원본 확인 중</string>
     <string name="backup_title_checking_iso">USB에서 ISO 볼륨 확인 중</string>
-    <string name="backup_title_creating_iso">ISO 볼륨 추출 중 (.iso)</string>
+    <string name="backup_title_creating_iso">ISO 볼륨 추출 중(.iso)</string>
     <string name="backup_size_with_bytes">%1$s (%2$d B)</string>
     <string name="backup_status_source_ready">%1$s의 USB 원본이 준비되었습니다. 백업 저장 위치를 선택하세요.</string>
     <string name="backup_status_iso_ready">%1$s의 ISO 볼륨이 준비되었습니다. 크기: %2$s. 저장 위치를 선택하세요.</string>
@@ -17,7 +17,7 @@
     <string name="backup_iso_unsupported_message">%1$s\n\n드라이브 맨 앞(오프셋 0)에서 지원되는 ISO 9660 볼륨을 찾지 못했습니다. 아무것도 저장하지 않았습니다.\n\nUSB 전체를 백업하려면 RAW 이미지(.img) 또는 gzip 압축 이미지(.img.gz)를 선택하세요.</string>
     <string name="backup_status_iso_unsupported">%1$s에서 지원되는 ISO 9660 볼륨을 찾지 못했습니다. 아무것도 저장하지 않았습니다.</string>
     <string name="backup_status_cancelled_clean">백업을 취소했습니다. 아무것도 저장하지 않았습니다.</string>
-    <string name="backup_status_cancelled_incomplete">백업을 취소했습니다. %1$s 파일이 일부만 남았을 수 있습니다.</string>
+    <string name="backup_status_cancelled_incomplete">백업을 취소했습니다. %1$s 파일이 비어 있거나 일부만 저장됐을 수 있습니다.</string>
     <string name="backup_status_picker_expired">백업 요청 시간이 지났습니다. 데이터를 쓰지 않았습니다. Android 파일 선택기가 빈 파일을 남겼을 수 있습니다. 백업 형식을 다시 선택하세요.</string>
     <string name="backup_status_no_document">파일을 선택하지 않았습니다. 아무것도 저장하지 않았습니다.</string>
     <string name="backup_status_backup_saved">%1$s 백업을 %2$s에 저장했습니다.</string>
