@@ -8,7 +8,7 @@ Only the latest released version is actively maintained.
 
 | Version | Supported |
 | --- | --- |
-| 1.0.0 | Yes |
+| 1.1.1 | Yes |
 | Older releases | No |
 
 F-Droid builds are produced from source and signed by F-Droid. GitHub release artifacts may be signed separately by this project.

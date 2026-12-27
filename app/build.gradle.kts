@@ -90,8 +90,8 @@ android {
         applicationId = "io.github.rufid"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.1.0"
+        versionCode = 9
+        versionName = "1.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "INCLUDE_PAYLOADS", includePayloads.get().toString())
         buildConfigField("boolean", "NATIVE_READBACK", nativeReadback.toString())
@@ -250,6 +250,13 @@ tasks.register("verifyPayloadStage") {
         }
         check(missingLicenseFiles.isEmpty()) {
             "Payload packaging is enabled, but license files are missing: ${missingLicenseFiles.joinToString()}."
+        }
+        val noticesSource = rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md").asFile
+        val stagedNotices = payloadOut.resolve("assets/licenses/THIRD_PARTY_NOTICES.txt")
+        check(noticesSource.isFile && stagedNotices.readBytes().contentEquals(noticesSource.readBytes())) {
+            "Staged assets/licenses/THIRD_PARTY_NOTICES.txt does not match THIRD_PARTY_NOTICES.md. " +
+                "Rerun scripts/payloads/stage-licenses.sh if the local source inputs are present, " +
+                "or rerun the full staging script."
         }
     }
 }

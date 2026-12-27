@@ -1,0 +1,1 @@
+Corregimos un problema que impedía abrir algunas unidades USB en Rufid. Si la unidad está lista y Rufid puede leer su capacidad, ya no la reinicia al conectarse. No hace falta formatearla para actualizar la aplicación.

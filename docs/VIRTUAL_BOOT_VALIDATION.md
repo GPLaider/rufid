@@ -1,5 +1,24 @@
 # Virtual Windows boot validation
 
+## Current 1.1.1 validation
+
+Rufid 1.1.1 includes a UEFI:NTFS helper without `\efi\rufus\ntfs_x64.efi`. On ARM64 emulators running Android 12 and 16, Rufid’s Windows writer created six disk image files. QEMU 11.1.3 presented each image as USB mass storage to an x86-64 virtual machine running EDK II firmware with Secure Boot off. The input was a synthetic ISO with Memtest86+ 9.20 at `EFI/BOOT/bootx64.efi`.
+
+| Android | Mode | Result |
+| --- | --- | --- |
+| 12 | FAT32 | Memtest86+ ran |
+| 16 | FAT32 | Memtest86+ ran |
+| 12 | NTFS MBR | Boot stopped at the missing `\efi\rufus\ntfs_x64.efi` |
+| 16 | NTFS MBR | Boot stopped at the missing `\efi\rufus\ntfs_x64.efi` |
+| 12 | NTFS GPT | Boot stopped at the missing `\efi\rufus\ntfs_x64.efi` |
+| 16 | NTFS GPT | Boot stopped at the missing `\efi\rufus\ntfs_x64.efi` |
+
+No real Windows Setup, physical USB, PC firmware or Secure Boot test was performed on 1.1.1.
+
+## Historical 0.2.0 validation
+
+The results below are from Rufid 0.2.0, which used a different UEFI:NTFS helper.
+
 Rufid 0.2.0 was validated through the Android production Windows backend using a regular-file block device inside an Android Studio x86_64 Pixel AVD. The host did not create substitute disk images.
 
 ## Input

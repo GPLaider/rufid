@@ -101,7 +101,10 @@ class ScsiBlockDevice(
                 val max = reportedMaxLun() ?: throw IOException("Cannot confirm nonzero LUN ${config.lun}")
                 if (config.lun > max) throw IOException("LUN ${config.lun} exceeds reported maximum $max")
             }
-            transport.resetRecovery()
+            val probeFirst = config.probeBeforeReset &&
+                pipe.alternateSetting == 0 &&
+                config.lun.toInt() == 0
+            if (!probeFirst) transport.resetRecovery()
             waitUntilReady()
 
             val capacity = ByteArray(8)
@@ -1276,7 +1279,7 @@ class ScsiBlockDevice(
             } catch (error: IOException) {
                 if (transport.isFaulted) throw error
                 lastError = error
-                transport.resetRecovery()
+                // BulkOnlyTransport owns reset recovery for this transport error and fails closed.
             }
             if (attempt + 1 < config.readyMaxAttempts) config.sleeper.sleep(config.readyRetryDelayMs)
         }

@@ -82,6 +82,14 @@ data class ScsiBlockDeviceConfig(
     val readyRetryDelayMs: Long = 250L,
     val cswRetryDelayMs: Long = 20L,
     val sleeper: Sleeper = Sleeper.THREAD,
+    /**
+     * When enabled on BOT alternate setting 0 and LUN 0, initialization skips
+     * the initial mass-storage reset and begins with bounded TEST UNIT READY
+     * and validated READ CAPACITY. The strict initial reset remains the
+     * default. Transport recovery still applies, and no reset follows a
+     * successful probe.
+     */
+    val probeBeforeReset: Boolean = false,
 ) {
     init {
         require(lun in 0..15) { "BOT LUN must be in 0..15, got $lun" }
