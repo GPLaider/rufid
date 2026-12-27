@@ -89,7 +89,7 @@ See [PAYLOAD_SUPPLY_CHAIN.md](PAYLOAD_SUPPLY_CHAIN.md), [payloads/README.md](pay
 
 Building requires JDK 21, Android SDK platform/build-tools 36, and Gradle 8.14.3.
 
-Find releases built with this workflow at https://github.com/GPLaider/rufid/releases. The `Rufid-v1.1.0-source.tar.gz` archive contains the app and pinned source inputs, including patches, build scripts, and the FreeDOS source ZIPs. Its `.sha256` file verifies archive integrity. Toolchains are obtained separately, and the source bundle is not a preinstalled build environment. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party notices.
+Find releases built with this workflow at https://github.com/GPLaider/rufid/releases. The `Rufid-v1.1.1-source.tar.gz` archive contains the app and pinned source inputs, including patches, build scripts, and the FreeDOS source ZIPs. Its `.sha256` file verifies archive integrity. Toolchains are obtained separately, and the source bundle is not a preinstalled build environment. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party notices.
 
 Full Android verification:
 
@@ -131,6 +131,7 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Virtual Windows boot validation](docs/VIRTUAL_BOOT_VALIDATION.md)
 - [Translation guide](docs/TRANSLATING.md)
+- [Release notes v1.1.1](release-notes-v1.1.1.md)
 - [Release notes v1.1.0](release-notes-v1.1.0.md)
 - [Release notes v1.0.0](release-notes-v1.0.0.md)
 - [Release notes v0.3.0](release-notes-v0.3.0.md)
@@ -143,7 +144,7 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 - Package: `io.github.rufid`
 - App name: `Rufid`
-- Version: `1.1.0`
+- Version: `1.1.1`
 - Minimum Android SDK: 24
 - Target Android SDK: 36
 - License: `GPL-3.0-or-later`

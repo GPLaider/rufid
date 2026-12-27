@@ -1,0 +1,1 @@
+Some USB drives failed to open in Rufid. Rufid now skips the initial reset if the drive is ready and reports its capacity. You can update the app without reformatting the drive.
