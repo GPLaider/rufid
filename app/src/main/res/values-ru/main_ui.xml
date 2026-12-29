@@ -92,7 +92,7 @@
     <string name="main_freedos_packaged_image">Встроенный образ FreeDOS из исходников\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">Загрузочный образ FreeDOS не входит в этот APK.</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">Выберите Raw / DD или явный способ записи Windows. Режимы Windows отклоняют неподходящее содержимое ISO и не переключаются на запись RAW.</string>
+    <string name="main_image_pre_write_notice">Выберите Raw / DD или режим Windows. Для режимов Windows нужен установочный ISO-образ. Автоматического перехода к записи Raw нет.</string>
     <string name="main_image_kind_raw">Образ RAW</string>
     <string name="main_image_kind_iso">Образ ISO</string>
     <string name="main_image_kind_dmg">Образ DMG</string>
@@ -178,7 +178,8 @@
     <string name="main_title_writing_mode">Запись: %1$s</string>
     <string name="main_status_mode_requires_windows_iso">Для %1$s нужен установочный ISO Windows.</string>
     <string name="main_status_mode_structural_requires_windows_iso">Выберите установочный ISO Windows перед структурной проверкой %1$s.</string>
-    <string name="main_error_mode_requires_windows_iso_details">Для %1$s нужен установочный ISO Windows с bootmgr, загрузочными файлами EFI и install.wim или install.esd.</string>
+    <string name="main_error_mode_requires_windows_iso_details">Запись на USB-накопитель не началась. В ISO-образе не найдены файлы, необходимые для установки Windows.\n%1$s\nВ образах восстановления WinPE эти файлы могут отсутствовать.</string>
+    <string name="main_windows_install_image_choice">%1$s или %2$s</string>
     <string name="main_error_wim_bridge_missing">Для большого install.wim нужен встроенный модуль wimlib, но в этом APK нет обеих нативных библиотек.</string>
     <string name="main_error_raw_mode_no_windows_backend">Режим RAW не использует подсистему ISO Windows.</string>
     <string name="main_error_raw_mode_no_windows_status">Режим RAW не использует статус завершения ISO Windows.</string>

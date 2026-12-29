@@ -1,11 +1,11 @@
 package io.github.rufid.ntfs
 
 import io.github.rufid.core.CancellationToken
-import io.github.rufid.core.IsoImageReader
 import io.github.rufid.core.Progress
 import io.github.rufid.core.SeekableBlockDevice
 import io.github.rufid.core.SeekableByteSource
-import io.github.rufid.core.WindowsIsoExtractor
+import io.github.rufid.core.WindowsInstallerIso
+import io.github.rufid.core.WindowsIsoFileSetExtractor
 import io.github.rufid.core.WimSplitStrategy
 import io.github.rufid.partition.UefiNtfsPartitionTableMode
 import io.github.rufid.windows.WindowsCustomizationOptions
@@ -32,11 +32,21 @@ class WindowsIsoBackendWriter(
         cancellationToken: CancellationToken = CancellationToken.None,
         onProgress: (Progress) -> Unit = {},
     ) {
+        cancellationToken.throwIfCancelled()
+        write(WindowsInstallerIso.read(source, imageName), cancellationToken, onProgress)
+    }
+
+    internal fun write(
+        iso: WindowsInstallerIso,
+        cancellationToken: CancellationToken,
+        onProgress: (Progress) -> Unit,
+    ) {
+        cancellationToken.throwIfCancelled()
         when (mode) {
             WindowsInstallBackendMode.Fat32Extraction -> {
-                WindowsIsoExtractor(blockDevice, wimSplitStrategy, customizationOptions).write(
-                    source = source,
-                    imageName = imageName,
+                WindowsIsoFileSetExtractor(blockDevice, wimSplitStrategy, customizationOptions).write(
+                    files = iso.files,
+                    imageName = iso.plan.imageName,
                     cancellationToken = cancellationToken,
                     onProgress = onProgress,
                 )
@@ -49,9 +59,8 @@ class WindowsIsoBackendWriter(
                 val cache = checkNotNull(cacheDir) { "cacheDir required for NTFS backend." }
                 val tableMode = mode.partitionTableMode
                     ?: UefiNtfsPartitionTableMode.Mbr
-                val sourceFiles = IsoImageReader.listFiles(source)
-                val files = WindowsUnattendGenerator.applyToFiles(sourceFiles, customizationOptions)
                 try {
+                    val files = WindowsUnattendGenerator.applyToFiles(iso.files, customizationOptions)
                     // NTFS keeps install.wim unsplit; do not invoke WIM split.
                     UefiNtfsWindowsIsoWriter(
                         blockDevice = blockDevice,
@@ -61,7 +70,7 @@ class WindowsIsoBackendWriter(
                         mode = tableMode,
                     ).write(files, cancellationToken, onProgress)
                 } finally {
-                    sourceFiles.forEach { it.close() }
+                    iso.files.forEach { it.close() }
                 }
             }
         }

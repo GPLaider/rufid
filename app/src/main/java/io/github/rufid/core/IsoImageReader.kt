@@ -16,5 +16,29 @@ object IsoImageReader {
     }
 
     fun plan(source: SeekableByteSource, imageName: String): IsoExtractionPlan =
-        IsoExtractionPlanner.plan(imageName, listFiles(source).map { IsoFileEntry(it.path, it.size) })
+        plan(listFiles(source), imageName)
+
+    internal fun plan(files: List<ExtractableIsoFile>, imageName: String): IsoExtractionPlan =
+        IsoExtractionPlanner.plan(imageName, files.map { IsoFileEntry(it.path, it.size) })
+}
+
+/** The file readers borrow the original source, which must stay open through the write. */
+internal class WindowsInstallerIso private constructor(
+    val files: List<ExtractableIsoFile>,
+    val plan: IsoExtractionPlan,
+) {
+    companion object {
+        fun read(
+            source: SeekableByteSource,
+            imageName: String,
+            unsupportedMessage: (IsoExtractionPlan) -> String = { "A Windows installer ISO is required." },
+        ): WindowsInstallerIso {
+            val files = IsoImageReader.listFiles(source)
+            val plan = IsoImageReader.plan(files, imageName)
+            if (plan.support != IsoExtractionSupport.WindowsInstaller) {
+                throw UnsupportedOperationException(unsupportedMessage(plan))
+            }
+            return WindowsInstallerIso(files, plan)
+        }
+    }
 }

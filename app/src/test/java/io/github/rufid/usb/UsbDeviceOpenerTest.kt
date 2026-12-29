@@ -1,19 +1,36 @@
 package io.github.rufid.usb
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.content.DialogInterface
+import android.content.pm.ProviderInfo
+import android.database.Cursor
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.net.Uri
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.widget.TextView
+import io.github.rufid.MainActivity
+import io.github.rufid.R
+import io.github.rufid.core.CancellationToken
+import io.github.rufid.core.MinimalIso9660Image
+import io.github.rufid.storage.AndroidUriImageSource
+import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -21,6 +38,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowContentResolver
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
@@ -53,6 +72,108 @@ class UsbDeviceOpenerTest {
             endpoint(UsbConstants.USB_DIR_IN or 1),
             endpoint(UsbConstants.USB_DIR_OUT or 2),
         )
+        ReflectionHelpers.setField(usbInterface, "mEndpoints", arrayOf(massStorage.inEndpoint, massStorage.outEndpoint))
+        ReflectionHelpers.setField(usbDevice, "mInterfaces", arrayOf(usbInterface))
+    }
+
+    @Test
+    fun bootWimWithoutInstallerIsRejectedBeforeClaimingUsb() {
+        val iso = MinimalIso9660Image()
+            .file("BOOTMGR.", byteArrayOf(1))
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(2))
+            .file("SOURCES/BOOT.WIM", byteArrayOf(3))
+            .build()
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
+            val activity = controller.get()
+            val methods = mapOf(
+                "windowsFat32ModeButton" to R.string.main_write_mode_windows_fat32,
+                "windowsNtfsMbrModeButton" to R.string.main_write_mode_windows_ntfs_mbr,
+                "windowsNtfsGptModeButton" to R.string.main_write_mode_windows_ntfs_gpt,
+            )
+            for ((button, label) in methods) {
+                val message = activity.confirmIso(iso, button)
+                assertTrue(message, message.contains(activity.getString(label)))
+                assertTrue("Unexpected USB calls: ${ShadowUsbDeviceConnection.calls}", ShadowUsbDeviceConnection.calls.isEmpty())
+                assertTrue(ShadowUsbDeviceConnection.trace.isEmpty())
+                assertTrue(message, message.contains("sources/install.wim") && message.contains("sources/install.esd"))
+                assertFalse(message, message.contains("bootmgr"))
+                assertTrue(message, message.contains("WinPE"))
+            }
+        }
+    }
+
+    @Test
+    fun installerWithEsdReachesUsbProbeAfterConfirmation() {
+        val iso = MinimalIso9660Image()
+            .file("BOOTMGR.", byteArrayOf(1))
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(2))
+            .file("SOURCES/INSTALL.ESD", byteArrayOf(3))
+            .build()
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
+            val message = controller.get().confirmIso(iso, "windowsFat32ModeButton")
+            // The mock fails the first readiness probe. No writes can follow it.
+            assertEquals(message, listOf(TEST_UNIT_READY, MASS_STORAGE_RESET), ShadowUsbDeviceConnection.trace)
+            assertReleasedAndClosed()
+        }
+    }
+
+    @Test
+    fun cancellationOrNewUsbConnectionDuringIsoCheckPreventsClaim() {
+        val iso = MinimalIso9660Image()
+            .file("BOOTMGR.", byteArrayOf(1))
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(2))
+            .file("SOURCES/INSTALL.WIM", byteArrayOf(3))
+            .build()
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
+            val activity = controller.get()
+            val cancelled = activity.confirmIso(iso, "windowsFat32ModeButton") {
+                ReflectionHelpers.getField<CancellationToken>(activity, "currentOperation").cancel()
+            }
+            assertTrue(cancelled, cancelled.contains("cancelled"))
+            val changed = activity.confirmIso(iso, "windowsFat32ModeButton") {
+                val generation = ReflectionHelpers.getField<Int>(activity, "usbGeneration")
+                ReflectionHelpers.setField(activity, "usbGeneration", generation + 1)
+            }
+            assertTrue(changed, changed.contains(activity.getString(R.string.main_error_usb_connection_changed_scan)))
+            assertTrue(ShadowUsbDeviceConnection.calls.isEmpty())
+            assertTrue(ShadowUsbDeviceConnection.trace.isEmpty())
+        }
+    }
+
+    private fun MainActivity.confirmIso(iso: ByteArray, button: String, onOpen: () -> Unit = {}): String {
+        val file = File(cacheDir, "test.iso").apply { writeBytes(iso) }
+        val provider = TestIsoProvider(file, onOpen)
+        provider.attachInfo(this, ProviderInfo().apply { authority = "test.iso" })
+        ShadowContentResolver.registerProviderInternal("test.iso", provider)
+        val source = AndroidUriImageSource(Uri.parse("content://test.iso/image"), file.name, file.length())
+        ReflectionHelpers.setField(this, "selectedImage", source)
+        ReflectionHelpers.getField<TextView>(this, button).performClick()
+        ReflectionHelpers.callInstanceMethod<Unit>(this, "confirmAndWriteImage")
+        ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle() // Dispatch the confirmation click before checking the worker.
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (ReflectionHelpers.getField<Any?>(this, "currentOperation") != null && System.nanoTime() < deadline) {
+            Thread.sleep(10)
+            main.idle()
+        }
+        assertNull("ISO check timed out", ReflectionHelpers.getField<Any?>(this, "currentOperation"))
+        return ReflectionHelpers.getField<TextView>(this, "statusText").text.toString()
+    }
+
+    // The callback runs after confirmation, as the worker opens the ISO.
+    private class TestIsoProvider(private val file: File, private val onOpen: () -> Unit) : ContentProvider() {
+        override fun onCreate() = true
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            onOpen()
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        override fun getType(uri: Uri) = "application/octet-stream"
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+                           selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
     }
 
     @Test

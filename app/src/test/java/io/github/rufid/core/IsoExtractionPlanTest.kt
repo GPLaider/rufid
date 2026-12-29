@@ -2,6 +2,7 @@ package io.github.rufid.core
 
 import io.github.rufid.windows.WindowsIsoPlan
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +21,37 @@ class IsoExtractionPlanTest {
             IsoImageReader.listFiles(source).map { it.path },
         )
         assertEquals(IsoExtractionSupport.WindowsInstaller, IsoImageReader.plan(source, "setup.iso").support)
+    }
+
+    @Test
+    fun reportsOnlyTheMissingWindowsPathsRegardlessOfImageName() {
+        val bootOnly = MinimalIso9660Image()
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(1))
+            .file("SOURCES/BOOT.WIM", byteArrayOf(2))
+            .build()
+        val error = assertThrows(UnsupportedOperationException::class.java) {
+            WindowsInstallerIso.read(ByteArraySeekableByteSource(bootOnly), "Win11.iso") { plan ->
+                assertEquals(
+                    listOf(WindowsInstallerRequirement.BootManager, WindowsInstallerRequirement.InstallImage),
+                    plan.missingWindowsFiles,
+                )
+                "Missing installer files"
+            }
+        }
+        assertEquals("Missing installer files", error.message)
+    }
+
+    @Test
+    fun installerCheckHandlesEitherInstallImageAndMixedPathSeparators() {
+        for (name in listOf("INSTALL.WIM", "INSTALL.ESD")) {
+            val files = listOf(IsoFileEntry("/BootMgr", 1), IsoFileEntry("Sources\\$name", 2))
+            val missing = IsoExtractionPlanner.plan("custom.iso", files)
+            assertEquals(listOf(WindowsInstallerRequirement.X64Loader), missing.missingWindowsFiles)
+            val installer = IsoExtractionPlanner.plan("custom.iso", files + IsoFileEntry("EFI/Boot/BootX64.efi", 3))
+            assertEquals(IsoExtractionSupport.WindowsInstaller, installer.support)
+            assertTrue(installer.missingWindowsFiles.isEmpty())
+            assertEquals("Sources\\$name", installer.installImagePath)
+        }
     }
 
     @Test

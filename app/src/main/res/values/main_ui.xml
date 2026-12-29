@@ -92,7 +92,7 @@
     <string name="main_freedos_packaged_image">Packaged source-built FreeDOS image\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">FreeDOS boot image is not packaged in this APK.</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">Select Raw / DD or an explicit Windows write method. Windows modes reject unsupported ISO contents and never fall back to raw writing.</string>
+    <string name="main_image_pre_write_notice">Choose Raw / DD or a Windows mode. Windows modes require an installer ISO and never switch to raw writing automatically.</string>
     <string name="main_image_kind_raw">Raw image</string>
     <string name="main_image_kind_iso">ISO image</string>
     <string name="main_image_kind_dmg">DMG image</string>
@@ -178,7 +178,8 @@
     <string name="main_title_writing_mode">Writing %1$s</string>
     <string name="main_status_mode_requires_windows_iso">%1$s requires a Windows installer ISO.</string>
     <string name="main_status_mode_structural_requires_windows_iso">Select a Windows installer ISO before running %1$s structural verification.</string>
-    <string name="main_error_mode_requires_windows_iso_details">%1$s requires a Windows installer ISO with bootmgr, EFI boot files, and install.wim or install.esd.</string>
+    <string name="main_error_mode_requires_windows_iso_details">No data was written to the USB drive. This ISO is missing the following Windows Setup files.\n%1$s\nWinPE recovery images may omit these files.</string>
+    <string name="main_windows_install_image_choice">%1$s or %2$s</string>
     <string name="main_error_wim_bridge_missing">Large install.wim requires the packaged wimlib bridge, but this APK does not contain both native libraries.</string>
     <string name="main_error_raw_mode_no_windows_backend">Raw mode does not use a Windows ISO backend.</string>
     <string name="main_error_raw_mode_no_windows_status">Raw mode does not use Windows ISO completion status.</string>

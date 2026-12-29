@@ -41,8 +41,8 @@ import io.github.rufid.core.CapacityProbe
 import io.github.rufid.core.CacheBackedWimSplitStrategy
 import io.github.rufid.core.ImageClassifier
 import io.github.rufid.core.ImageKind
-import io.github.rufid.core.IsoImageReader
-import io.github.rufid.core.IsoExtractionSupport
+import io.github.rufid.core.WindowsInstallerIso
+import io.github.rufid.core.WindowsInstallerRequirement
 import io.github.rufid.core.IsoWriteMode
 import io.github.rufid.core.LastErrorReport
 import io.github.rufid.core.OperationCancelledException
@@ -1974,7 +1974,7 @@ class MainActivity : Activity() {
             .setPositiveButton(getString(R.string.main_dialog_write)) { _, _ ->
                 safeAction(getString(R.string.main_action_write_image)) {
                     requireSameTarget(device, generation)
-                    writeImage(image, device, mode, peak, extraVerify, extended, largeWrites)
+                    writeImage(image, device, generation, mode, peak, extraVerify, extended, largeWrites)
                 }
             }
             .show()
@@ -1984,29 +1984,23 @@ class MainActivity : Activity() {
     private fun writeImage(
         image: AndroidUriImageSource,
         device: UsbMassStorageDevice,
+        generation: Int,
         mode: IsoWriteMode,
         peak: Int,
         extraVerify: Boolean,
         extended: Boolean,
         largeWrites: Boolean,
     ) {
+        val customizations = windowsCustomizations
         runIo(getString(R.string.main_title_writing_mode, mode.uiName())) { token ->
-            UsbDeviceOpener.open(device, peak, extended, largeWrites).useBlockDevice { blockDevice ->
-                val plan = WritePlan(image.name, image.size, device.label, blockDevice.sizeBytes)
-                when (mode) {
-                    IsoWriteMode.RawImage -> {
-                        // Compressed byte length can exceed the size on disk. Check
-                        // the decoded length in the writer, before each batch.
-                        plan.validateForExtraction()
-                        writeRawImage(image, device, blockDevice, extraVerify, token)
-                    }
-                    IsoWriteMode.WindowsFat32,
-                    IsoWriteMode.WindowsNtfsMbr,
-                    IsoWriteMode.WindowsNtfsGpt,
-                    -> {
-                        plan.validateForExtraction()
-                        writeWindowsIso(image, blockDevice, token, mode)
-                    }
+            if (mode.requiresWindowsInstaller) {
+                writeWindowsIso(image, device, generation, token, mode, customizations)
+            } else {
+                UsbDeviceOpener.open(device, peak, extended, largeWrites).useBlockDevice { blockDevice ->
+                    // Compressed byte length can exceed the size on disk. Check
+                    // the decoded length in the writer, before each batch.
+                    WritePlan(image.name, image.size, device.label, blockDevice.sizeBytes).validateForExtraction()
+                    writeRawImage(image, device, blockDevice, extraVerify, token)
                 }
             }
         }
@@ -2014,20 +2008,31 @@ class MainActivity : Activity() {
 
     private fun writeWindowsIso(
         image: AndroidUriImageSource,
-        blockDevice: SeekableBlockDevice,
+        device: UsbMassStorageDevice,
+        generation: Int,
         token: CancellationToken,
         mode: IsoWriteMode,
+        customizations: WindowsCustomizationOptions,
     ) {
+        token.throwIfCancelled()
         image.openSeekable(contentResolver).use { source ->
-            val isoPlan = IsoImageReader.plan(source, image.name)
-            if (isoPlan.support != IsoExtractionSupport.WindowsInstaller) {
-                throw UnsupportedOperationException(
-                    getString(R.string.main_error_mode_requires_windows_iso_details, mode.uiName()),
-                )
+            // Claiming a USB interface can detach the system driver. Validate the
+            // source first and keep its file table for the selected backend.
+            val iso = WindowsInstallerIso.read(source, image.name) { plan ->
+                val missing = plan.missingWindowsFiles.joinToString("\n") { requirement ->
+                    val paths = requirement.paths
+                    when (requirement) {
+                        WindowsInstallerRequirement.InstallImage ->
+                            getString(R.string.main_windows_install_image_choice, paths[0], paths[1])
+                        else -> paths.single()
+                    }
+                }
+                getString(R.string.main_error_mode_requires_windows_iso_details, missing)
             }
+            token.throwIfCancelled()
             if (
                 mode == IsoWriteMode.WindowsFat32 &&
-                isoPlan.requiresWimSplit &&
+                iso.plan.requiresWimSplit &&
                 !PayloadCatalog.wimSplitBridgePackaged(this)
             ) {
                 throw UnsupportedOperationException(
@@ -2049,9 +2054,9 @@ class MainActivity : Activity() {
                 throw UnsupportedOperationException(getString(R.string.main_error_uefi_ntfs_not_packaged))
             }
 
-            val extractDir = File(filesDir, "ntfs-tools").also { it.mkdirs() }
-            val nativeDir = File(applicationInfo.nativeLibraryDir)
             val imageBuilder = if (usesNtfs) {
+                val extractDir = File(filesDir, "ntfs-tools").also { it.mkdirs() }
+                val nativeDir = File(applicationInfo.nativeLibraryDir)
                 SparseNtfsImageBuilder(
                     nativeLibraryDir = extractDir,
                     launcher = RealNtfsProcessLauncher.forAndroid(cacheDir),
@@ -2074,25 +2079,30 @@ class MainActivity : Activity() {
                 null
             }
 
-            WindowsIsoBackendWriter(
-                blockDevice = blockDevice,
-                mode = backendMode,
-                imageBuilder = imageBuilder,
-                helperImage = helperImage,
-                cacheDir = cacheDir,
-                wimSplitStrategy = CacheBackedWimSplitStrategy(cacheDir),
-                customizationOptions = windowsCustomizations,
-            ).write(source, image.name, token) { progress ->
-                postProgress(
-                    getString(
-                        R.string.main_progress_windows_write,
-                        mode.uiName(),
-                        progress.phase.uiName(),
+            requireSameTarget(device, generation)
+            token.throwIfCancelled()
+            UsbDeviceOpener.open(device).useBlockDevice { blockDevice ->
+                WritePlan(image.name, image.size, device.label, blockDevice.sizeBytes).validateForExtraction()
+                WindowsIsoBackendWriter(
+                    blockDevice = blockDevice,
+                    mode = backendMode,
+                    imageBuilder = imageBuilder,
+                    helperImage = helperImage,
+                    cacheDir = cacheDir,
+                    wimSplitStrategy = CacheBackedWimSplitStrategy(cacheDir),
+                    customizationOptions = customizations,
+                ).write(iso, token) { progress ->
+                    postProgress(
+                        getString(
+                            R.string.main_progress_windows_write,
+                            mode.uiName(),
+                            progress.phase.uiName(),
+                            progress.percent,
+                            ByteFormatter.format(progress.bytesDone),
+                        ),
                         progress.percent,
-                        ByteFormatter.format(progress.bytesDone),
-                    ),
-                    progress.percent,
-                )
+                    )
+                }
             }
         }
         postStatus(

@@ -40,6 +40,12 @@ enum class IsoExtractionSupport {
     Unsupported,
 }
 
+enum class WindowsInstallerRequirement(val paths: List<String>) {
+    BootManager(listOf("bootmgr")),
+    X64Loader(listOf("efi/boot/bootx64.efi")),
+    InstallImage(listOf("sources/install.wim", "sources/install.esd")),
+}
+
 data class IsoFileEntry(
     val path: String,
     val size: Long,
@@ -54,6 +60,7 @@ data class IsoExtractionPlan(
     val recommendation: String,
     val installImagePath: String? = null,
     val installImageSize: Long? = null,
+    val missingWindowsFiles: List<WindowsInstallerRequirement> = emptyList(),
 ) {
     fun summaryLines(): List<String> {
         val lines = mutableListOf<String>()
@@ -81,32 +88,28 @@ data class IsoExtractionPlan(
 object IsoExtractionPlanner {
     fun plan(imageName: String, entries: List<IsoFileEntry>): IsoExtractionPlan {
         val normalizedEntries = entries.associateBy { normalizeIsoPath(it.path) }
-        val installImage = normalizedEntries["sources/install.wim"]
-            ?: normalizedEntries["sources/install.esd"]
-        val isWindowsInstaller = normalizedEntries.containsKey("bootmgr") &&
-            normalizedEntries.containsKey("efi/boot/bootx64.efi") &&
-            installImage != null
-
-        return if (isWindowsInstaller) {
-            val requiresWimSplit = installImage.path.endsWith("install.wim", ignoreCase = true) &&
-                installImage.size > WindowsIsoPlan.FAT32_MAX_FILE_SIZE
-            IsoExtractionPlan(
-                imageName = imageName,
-                support = IsoExtractionSupport.WindowsInstaller,
-                recommendedMode = IsoWriteMode.WindowsFat32,
-                targetLayout = "FAT32 UEFI installer",
-                requiresWimSplit = requiresWimSplit,
-                recommendation = if (requiresWimSplit) {
-                    "Split install.wim before writing FAT32 media."
-                } else {
-                    "Extract ISO files to a FAT32 UEFI layout."
-                },
-                installImagePath = installImage.path,
-                installImageSize = installImage.size,
-            )
-        } else {
-            unsupported(imageName)
+        val missing = WindowsInstallerRequirement.entries.filter { requirement ->
+            requirement.paths.none(normalizedEntries::containsKey)
         }
+        if (missing.isNotEmpty()) return unsupported(imageName, missing)
+
+        val installImage = WindowsInstallerRequirement.InstallImage.paths.firstNotNullOf(normalizedEntries::get)
+        val requiresWimSplit = installImage.path.endsWith("install.wim", ignoreCase = true) &&
+            installImage.size > WindowsIsoPlan.FAT32_MAX_FILE_SIZE
+        return IsoExtractionPlan(
+            imageName = imageName,
+            support = IsoExtractionSupport.WindowsInstaller,
+            recommendedMode = IsoWriteMode.WindowsFat32,
+            targetLayout = "FAT32 UEFI installer",
+            requiresWimSplit = requiresWimSplit,
+            recommendation = if (requiresWimSplit) {
+                "Split install.wim before writing FAT32 media."
+            } else {
+                "Extract ISO files to a FAT32 UEFI layout."
+            },
+            installImagePath = installImage.path,
+            installImageSize = installImage.size,
+        )
     }
 
     fun preWriteNotice(imageName: String): String? =
@@ -124,7 +127,7 @@ object IsoExtractionPlanner {
             "Raw image write finished for $imageName. Use Verify to confirm the copy."
         }
 
-    private fun unsupported(imageName: String): IsoExtractionPlan =
+    private fun unsupported(imageName: String, missing: List<WindowsInstallerRequirement>): IsoExtractionPlan =
         IsoExtractionPlan(
             imageName = imageName,
             support = IsoExtractionSupport.Unsupported,
@@ -132,6 +135,7 @@ object IsoExtractionPlanner {
             targetLayout = "Raw image",
             requiresWimSplit = false,
             recommendation = "Use Raw image mode.",
+            missingWindowsFiles = missing,
         )
 
     private fun normalizeIsoPath(path: String): String =

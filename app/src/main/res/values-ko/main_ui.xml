@@ -92,7 +92,7 @@
     <string name="main_freedos_packaged_image">소스에서 빌드한 내장 FreeDOS 이미지\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">이 APK에는 FreeDOS 부팅 이미지가 포함되어 있지 않습니다.</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">RAW / DD 또는 Windows 쓰기 방식을 명시적으로 선택하세요. Windows 모드는 지원하지 않는 ISO 내용을 거부하며 RAW 쓰기로 전환하지 않습니다.</string>
+    <string name="main_image_pre_write_notice">RAW / DD 또는 Windows 모드를 선택하세요. Windows 모드에는 설치용 ISO가 필요하며 RAW 쓰기로 자동 전환되지 않습니다.</string>
     <string name="main_image_kind_raw">RAW 이미지</string>
     <string name="main_image_kind_iso">ISO 이미지</string>
     <string name="main_image_kind_dmg">DMG 이미지</string>
@@ -178,7 +178,8 @@
     <string name="main_title_writing_mode">%1$s 쓰기</string>
     <string name="main_status_mode_requires_windows_iso">%1$s에는 Windows 설치 ISO가 필요합니다.</string>
     <string name="main_status_mode_structural_requires_windows_iso">%1$s 구조 검증을 실행하려면 먼저 Windows 설치 ISO를 선택하세요.</string>
-    <string name="main_error_mode_requires_windows_iso_details">%1$s에는 bootmgr, EFI 부팅 파일, install.wim 또는 install.esd가 포함된 Windows 설치 ISO가 필요합니다.</string>
+    <string name="main_error_mode_requires_windows_iso_details">USB 쓰기를 시작하지 않았습니다. 이 ISO에서 Windows 설치에 필요한 다음 파일을 찾을 수 없습니다.\n%1$s\nWinPE 복구 이미지에는 이 파일이 없을 수 있습니다.</string>
+    <string name="main_windows_install_image_choice">%1$s 또는 %2$s</string>
     <string name="main_error_wim_bridge_missing">큰 install.wim에는 내장 wimlib 분할 기능이 필요하지만, 이 APK에는 네이티브 라이브러리 두 개가 모두 포함되어 있지 않습니다.</string>
     <string name="main_error_raw_mode_no_windows_backend">RAW 모드는 Windows ISO 백엔드를 사용하지 않습니다.</string>
     <string name="main_error_raw_mode_no_windows_status">RAW 모드는 Windows ISO 완료 상태를 사용하지 않습니다.</string>
