@@ -2050,30 +2050,26 @@ class MainActivity : Activity() {
             if (usesNtfs && !PayloadCatalog.ntfsRuntimePackaged(this)) {
                 throw UnsupportedOperationException(getString(R.string.main_error_ntfs_runtime_not_packaged))
             }
-            if (usesNtfs && !PayloadCatalog.isPackaged(this, "uefi-ntfs")) {
-                throw UnsupportedOperationException(getString(R.string.main_error_uefi_ntfs_not_packaged))
-            }
 
             val imageBuilder = if (usesNtfs) {
-                val extractDir = File(filesDir, "ntfs-tools").also { it.mkdirs() }
-                val nativeDir = File(applicationInfo.nativeLibraryDir)
+                val extractDir = File(filesDir, "ntfs-tools")
                 SparseNtfsImageBuilder(
                     nativeLibraryDir = extractDir,
                     launcher = RealNtfsProcessLauncher.forAndroid(cacheDir),
-                    toolResolver = { name ->
-                        NtfsNativeTools.resolveFromContext(
-                            nativeLibraryDir = nativeDir,
-                            apkPath = applicationInfo.sourceDir,
-                            extractDir = extractDir,
-                            name = name,
-                            preferredAbis = Build.SUPPORTED_ABIS,
-                        )
-                    },
+                    toolResolver = NtfsNativeTools.prepareWindowsTools(
+                        nativeLibraryDir = applicationInfo.nativeLibraryDir,
+                        apkPath = applicationInfo.sourceDir,
+                        extractDir = extractDir,
+                        preferredAbis = Build.SUPPORTED_ABIS,
+                    ),
                 )
             } else {
                 null
             }
             val helperImage = if (usesNtfs) {
+                if (!PayloadCatalog.isPackaged(this, "uefi-ntfs")) {
+                    throw UnsupportedOperationException(getString(R.string.main_error_uefi_ntfs_not_packaged))
+                }
                 assets.open(UEFI_NTFS_IMAGE_ASSET).use { it.readBytes() }
             } else {
                 null

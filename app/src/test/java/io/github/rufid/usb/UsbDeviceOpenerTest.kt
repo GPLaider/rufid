@@ -13,6 +13,7 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.net.Uri
+import android.os.Build
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.widget.TextView
@@ -20,9 +21,12 @@ import io.github.rufid.MainActivity
 import io.github.rufid.R
 import io.github.rufid.core.CancellationToken
 import io.github.rufid.core.MinimalIso9660Image
+import io.github.rufid.ntfs.NtfsNativeTools
 import io.github.rufid.storage.AndroidUriImageSource
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -114,6 +118,55 @@ class UsbDeviceOpenerTest {
             // The mock fails the first readiness probe. No writes can follow it.
             assertEquals(message, listOf(TEST_UNIT_READY, MASS_STORAGE_RESET), ShadowUsbDeviceConnection.trace)
             assertReleasedAndClosed()
+        }
+    }
+
+    @Test
+    fun missingNtfsRuntimeStopsBeforeClaimingUsb() = checkNtfsPreflight {
+        applicationInfo.sourceDir = null
+        getString(R.string.main_error_ntfs_runtime_not_packaged)
+    }
+
+    @Test
+    fun failedNtfsExtractionStopsBeforeClaimingUsb() = checkNtfsPreflight {
+        // Both helpers are packaged, but the second cannot be written to its destination.
+        val apk = File(cacheDir, "test.apk")
+        ZipOutputStream(apk.outputStream()).use { zip ->
+            for (name in listOf(NtfsNativeTools.MKNTFS_SO, NtfsNativeTools.STREAM_SO)) {
+                zip.putNextEntry(ZipEntry("lib/${Build.SUPPORTED_ABIS.first()}/$name"))
+                zip.write(1)
+                zip.closeEntry()
+            }
+        }
+        applicationInfo.sourceDir = apk.path
+        assertTrue(filesDir.resolve("ntfs-tools").resolve(NtfsNativeTools.STREAM_SO).mkdirs())
+        NtfsNativeTools.STREAM_SO
+    }
+
+    private fun checkNtfsPreflight(setup: MainActivity.() -> String) {
+        val iso = MinimalIso9660Image()
+            .file("BOOTMGR.", byteArrayOf(1))
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(2))
+            .file("SOURCES/INSTALL.WIM", byteArrayOf(3))
+            .build()
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
+            val activity = controller.get()
+            val info = activity.applicationInfo
+            val originalDir = info.nativeLibraryDir
+            val originalApk = info.sourceDir
+            try {
+                info.nativeLibraryDir = null
+                val expectedError = activity.setup()
+                for (button in listOf("windowsNtfsMbrModeButton", "windowsNtfsGptModeButton")) {
+                    val message = activity.confirmIso(iso, button)
+                    assertTrue(message, message.contains(expectedError))
+                }
+                assertTrue(ShadowUsbDeviceConnection.calls.isEmpty())
+                assertTrue(ShadowUsbDeviceConnection.trace.isEmpty())
+            } finally {
+                info.nativeLibraryDir = originalDir
+                info.sourceDir = originalApk
+            }
         }
     }
 

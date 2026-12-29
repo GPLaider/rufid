@@ -96,21 +96,17 @@ class WindowsBackendImageInstrumentationTest {
                     sourceFile.length(),
                 ).use { source ->
                     val usesNtfs = mode.usesNtfs
-                    val extractDir = context.filesDir.resolve("ntfs-tools").apply { mkdirs() }
-                    val nativeDir = File(context.applicationInfo.nativeLibraryDir)
                     val imageBuilder = if (usesNtfs) {
+                        val extractDir = context.filesDir.resolve("ntfs-tools")
                         SparseNtfsImageBuilder(
                             nativeLibraryDir = extractDir,
                             launcher = RealNtfsProcessLauncher.forAndroid(context.cacheDir),
-                            toolResolver = { name ->
-                                NtfsNativeTools.resolveFromContext(
-                                    nativeLibraryDir = nativeDir,
-                                    apkPath = context.applicationInfo.sourceDir,
-                                    extractDir = extractDir,
-                                    name = name,
-                                    preferredAbis = Build.SUPPORTED_ABIS,
-                                )
-                            },
+                            toolResolver = NtfsNativeTools.prepareWindowsTools(
+                                nativeLibraryDir = context.applicationInfo.nativeLibraryDir,
+                                apkPath = context.applicationInfo.sourceDir,
+                                extractDir = extractDir,
+                                preferredAbis = Build.SUPPORTED_ABIS,
+                            ),
                         )
                     } else {
                         null

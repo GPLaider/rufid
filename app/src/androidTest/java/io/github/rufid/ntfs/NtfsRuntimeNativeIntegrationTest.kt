@@ -27,26 +27,18 @@ class NtfsRuntimeNativeIntegrationTest {
                 "(librufidmkntfs.so + librufidntfsstream.so)",
             PayloadCatalog.ntfsRuntimePackaged(context),
         )
-        val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val extractDir = File(context.filesDir, "ntfs-tools").also {
             it.deleteRecursively()
             it.mkdirs()
         }
-        val abis = android.os.Build.SUPPORTED_ABIS
-        val mkntfs = NtfsNativeTools.resolveFromContext(
-            nativeLibraryDir = nativeDir,
+        val tools = NtfsNativeTools.prepareWindowsTools(
+            nativeLibraryDir = context.applicationInfo.nativeLibraryDir,
             apkPath = context.applicationInfo.sourceDir,
             extractDir = extractDir,
-            name = NtfsNativeTools.MKNTFS_SO,
-            preferredAbis = abis,
+            preferredAbis = android.os.Build.SUPPORTED_ABIS,
         )
-        val stream = NtfsNativeTools.resolveFromContext(
-            nativeLibraryDir = nativeDir,
-            apkPath = context.applicationInfo.sourceDir,
-            extractDir = extractDir,
-            name = NtfsNativeTools.STREAM_SO,
-            preferredAbis = abis,
-        )
+        val mkntfs = tools(NtfsNativeTools.MKNTFS_SO)
+        val stream = tools(NtfsNativeTools.STREAM_SO)
         assertTrue("mkntfs missing: $mkntfs", mkntfs.isFile && mkntfs.canExecute())
         assertTrue("stream missing: $stream", stream.isFile && stream.canExecute())
 
@@ -56,15 +48,7 @@ class NtfsRuntimeNativeIntegrationTest {
         }
         val builder = SparseNtfsImageBuilder(
             nativeLibraryDir = extractDir,
-            toolResolver = { name ->
-                NtfsNativeTools.resolveFromContext(
-                    nativeLibraryDir = nativeDir,
-                    apkPath = context.applicationInfo.sourceDir,
-                    extractDir = extractDir,
-                    name = name,
-                    preferredAbis = abis,
-                )
-            },
+            toolResolver = tools,
         )
         val chunk = 300 * 1024
         val big = ByteArray(chunk) { i -> (i % 251).toByte() }
