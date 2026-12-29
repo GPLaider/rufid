@@ -1,0 +1,1 @@
+Elige WinPE FAT32 para imágenes de recuperación UEFI x64 compatibles con la estructura estándar o SSTR. Cada archivo debe ocupar menos de 4 GiB. Rufid comprueba la ISO antes de tomar el control de la unidad USB. Windows NTFS ya incluye el controlador de arranque x64 que faltaba. FreeDOS usa una partición FAT16 activa para arrancar en modo BIOS.

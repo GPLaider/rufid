@@ -48,7 +48,7 @@ Rufid's F-Droid path is a full payload build path. It stages the current payload
 
 For payload review, Rufid uses the stricter policy in [FDROID_SOURCE_BUILD_POLICY.md](FDROID_SOURCE_BUILD_POLICY.md): source-build payloads inside the F-Droid build when technically feasible, and do not silently fall back to binary redistribution for strict-source targets.
 
-The following payloads apply to the current source tree. Check the tagged source for each F-Droid build. The read-only EfiFs driver was added after 1.1.1.
+The following payloads apply to the current source tree. Check the tagged source for each F-Droid build. Rufid 1.2.0 adds the read-only EfiFs driver and the FreeDOS disk with an active FAT16 partition.
 
 - FreeDOS BIOS disk with a Free FDISK MBR, a FAT16 boot sector, the kernel, FreeCOM and SYS, all built from source.
 - UEFI:NTFS and the read-only EfiFs x64 NTFS driver from pinned source.

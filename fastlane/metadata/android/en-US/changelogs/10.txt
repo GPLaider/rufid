@@ -1,0 +1,1 @@
+Choose WinPE FAT32 for compatible standard or SSTR x64 UEFI recovery images. Each file must be under 4 GiB. Rufid checks the ISO before claiming the USB drive. Windows NTFS now includes the missing x64 boot driver, and FreeDOS uses an active FAT16 partition for BIOS boot.

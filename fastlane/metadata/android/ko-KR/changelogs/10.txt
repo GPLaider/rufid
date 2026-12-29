@@ -1,0 +1,1 @@
+표준 또는 SSTR 구조의 x64 UEFI 복구 ISO를 쓸 때 WinPE FAT32를 선택할 수 있습니다. 각 파일은 4GiB 미만이어야 합니다. USB를 점유하기 전에 ISO를 검사합니다. Windows NTFS에 누락됐던 x64 부팅 드라이버를 추가했고, FreeDOS는 BIOS 부팅용 활성 FAT16 파티션을 사용합니다.
