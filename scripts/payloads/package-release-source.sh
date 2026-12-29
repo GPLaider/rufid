@@ -146,8 +146,14 @@ cp -- "$FREECOM_SRC" "$UPSTREAM/freedos/$FREECOM_REL"
 mkdir -p "$UPSTREAM/freedos/BASE__kernel/SOURCE/KERNEL"
 cp -- "$KERNEL_SRC" "$UPSTREAM/freedos/$KERNEL_REL"
 
-mkdir -p "$UPSTREAM/freedos/BASE__fdisk/SOURCE/FDISK"
-cp -- "$FDISK_SRC" "$UPSTREAM/freedos/$FDISK_REL"
+# BOOTNORM.ASM is self-contained. The nested FDISK ZIP also ships old
+# svarlang object files unrelated to the boot code.
+FDISK_OUT="$UPSTREAM/freedos/BASE__fdisk/SOURCE/FDISK"
+mkdir -p "$FDISK_OUT"
+unzip -p "$FDISK_SRC" BOOTNORM.ASM > "$FDISK_OUT/BOOTNORM.ASM"
+[[ -s "$FDISK_OUT/BOOTNORM.ASM" ]] || fail "Missing Free FDISK MBR source"
+cp -- "$PAYLOAD_ROOT/out/assets/licenses/FreeDOS-FDISK-LSM.txt" "$FDISK_OUT/fdisk.lsm"
+cp -- "$PAYLOAD_ROOT/out/assets/licenses/FreeDOS-kernel-COPYING.txt" "$FDISK_OUT/COPYING"
 
 cat > "$UPSTREAM/README.txt" <<EOF
 Rufid release source package
@@ -170,7 +176,13 @@ SEVENZIP_JBINDING_ANDROID=$SEVENZIP_ANDROID_COMMIT
 FreeDOS source input archives copied from payloads/out/source-provenance/freedos/source-tree
 upstream/freedos/$FREECOM_REL sha256=$FREECOM_SHA256
 upstream/freedos/$KERNEL_REL sha256=$KERNEL_SHA256
-upstream/freedos/$FDISK_REL sha256=$FDISK_SHA256
+
+Free FDISK input: $FDISK_REL sha256=$FDISK_SHA256
+Only BOOTNORM.ASM is needed from that ZIP. The source, package notice and
+GPLv2 text are under upstream/freedos/BASE__fdisk/SOURCE/FDISK/. Assemble
+with nasm -f bin BOOTNORM.ASM -o bootnorm.bin in that directory. The first
+440 bytes match the beginning of freedos.img. Rufid fills in the disk
+signature and partition table when assembling the image.
 
 The files under upstream/ are unmodified copies of the pinned original
 repositories. Read payloads/payloads.lock for the authoritative pinned

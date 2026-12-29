@@ -185,8 +185,9 @@ Bernd Boeckmann and credits Brian E. Reifsnyder and Bernd Boeckmann.
 Its package metadata identifies GNU GPL version 2. The package notice is
 staged as `assets/licenses/FreeDOS-FDISK-LSM.txt` alongside the GPL version 2
 text in `FreeDOS-kernel-COPYING.txt`. The release source includes the original
-`SOURCE/FDISK/SOURCES.ZIP`. NASM assembles `BOOTNORM.ASM`, and Rufid fills the
-disk ID and one active FAT16 partition entry in the resulting sector.
+`BOOTNORM.ASM` from `SOURCE/FDISK/SOURCES.ZIP`, the package notice and the
+GPL version 2 text. NASM assembles this source, and Rufid fills the disk ID
+and one active FAT16 partition entry in the resulting sector.
 
 `scripts/payloads/build-freedos-from-source.sh` extracts the package set, verifies source entries with `scripts/payloads/audit-freedos-package-sources.py`, expands sources with `scripts/payloads/prepare-freedos-source-build.py`, patches the SYS makefile link command to add `-fe=sys.com`, substitutes a fixed build timestamp for the kernel, SYS and FreeCOM version strings, builds with OpenWatcom, and assembles the image with `scripts/payloads/assemble-freedos-image.py`.
 
