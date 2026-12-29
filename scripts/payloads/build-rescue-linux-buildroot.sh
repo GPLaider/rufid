@@ -30,7 +30,7 @@ fi
 rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
-if make -C "$src" O="$build_dir" -s list-defconfigs | grep -q '^  pc_x86_64_bios_defconfig$'; then
+if make -C "$src" O="$build_dir" -s list-defconfigs | grep '^  pc_x86_64_bios_defconfig$' >/dev/null; then
   make -C "$src" O="$build_dir" pc_x86_64_bios_defconfig
 else
   make -C "$src" O="$build_dir" qemu_x86_64_defconfig
