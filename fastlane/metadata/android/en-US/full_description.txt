@@ -3,6 +3,7 @@ Rufid turns an Android phone into a clean, GPLv3 USB boot-media, formatting, dri
 Write and Boot:
 - Write raw ISO/IMG and gzip-compressed .img.gz images with optional automatic read-back verification.
 - Create Windows installer USB drives as FAT32 (with source-built wimlib install.wim splitting) or NTFS MBR/GPT with UEFI:NTFS, plus optional autounattend.xml customizations.
+- Use WinPE FAT32 for compatible x64 UEFI recovery ISOs with a standard or SSTR layout and files smaller than 4 GiB.
 - Stream direct image URLs with SHA-256 verification and official checksum lookup, write source-built FreeDOS, and back up drives to .img or .img.gz.
 
 Format and Integrity:

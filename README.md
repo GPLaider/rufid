@@ -39,9 +39,9 @@ Captured from a Samsung Z Flip test device in dark mode.
   - **WIN FAT32** and both **WIN NTFS** modes require `bootmgr`, `efi/boot/bootx64.efi` and either `sources/install.wim` or `sources/install.esd`. Rufid checks these paths before claiming the USB interface and lists any missing files.
   - **WinPE FAT32** extracts an x64 UEFI recovery ISO to a single FAT32 partition. Select it explicitly for media with `EFI/BOOT/BOOTX64.EFI`, `EFI/Microsoft/Boot/BCD` and either `boot/boot.sdi` with `sources/boot.wim` or `SSTR/boot.sdi` with a WIM directly under `SSTR/`. This mode excludes Windows installation images, preserves the recovery files without Setup changes and requires each file to be smaller than 4 GiB. **Verify** checks the partition, FAT32 boot sector and boot file paths. Actual startup depends on the image and firmware.
   - Rufid stops when the ISO does not match the selected extraction mode. Use RAW / DD only when the publisher documents direct USB imaging for that ISO.
-  - Choose **WIN FAT32** for UEFI PCs when possible. Rufid 1.1.1 lacks the x64 NTFS boot driver. Builds from this revision include the driver, but Secure Boot may block the unsigned helper. See [virtual boot tests](docs/VIRTUAL_BOOT_VALIDATION.md).
+  - Choose **WIN FAT32** for UEFI PCs when possible. Rufid 1.2.0 includes the x64 NTFS boot driver missing from 1.1.1, but Secure Boot may block the unsigned helper. See [virtual boot tests](docs/VIRTUAL_BOOT_VALIDATION.md).
   - Direct URL-to-USB streaming with optional SHA-256 checking. When a SHA-256 value is supplied, Rufid compares the downloaded bytes only after writing them to the USB drive; a mismatch is reported after the write and does not undo or roll back written data. The official ISO picker uses direct download links and SHA-256 lookup only for Ubuntu Desktop and Linux Mint Cinnamon. Other entries open the publisher's page in the browser, and the page itself is not sent to the USB drive. Direct URL streaming rejects partial HTTP responses, HTML MIME types, and common HTML document prefixes.
-  - FreeDOS requires BIOS or legacy boot. In [virtual USB tests](PAYLOAD_SUPPLY_CHAIN.md#freedos-bios-check), 1.1.1 stopped before the command prompt. Builds from this revision use an active FAT16 partition.
+  - FreeDOS requires BIOS or legacy boot. In [virtual USB tests](PAYLOAD_SUPPLY_CHAIN.md#freedos-bios-check), the active FAT16 partition in 1.2.0 let FreeDOS reach the command prompt.
   - Packaged source-built FreeDOS write mode and raw/gzip (`.img` / `.img.gz`) backup of the entire USB drive. Rufid can also export a supported ISO 9660 volume that starts at offset zero of the drive to an `.iso` file through the Android picker. This read-only export copies only the declared volume length, so trailing data, padding, and later partitions are excluded. It cannot convert ordinary USB files into an ISO, and complex hybrid layouts may be rejected. The exported file may differ from the original or fail to boot; choose `.img` or `.img.gz` to back up the entire USB drive. Incomplete reads stop the export, and cancelling or interrupting a save can leave an empty or partial file.
   - WIM and NTFS native libraries are aligned for Android 16 KiB memory pages. EFI timestamps are reproducible, and the UEFI:NTFS helper is built from source and unsigned. Secure Boot compatibility is not verified.
 - **Format & Integrity (`FORMAT` tab)**:
@@ -100,7 +100,7 @@ export PATH="$gradle_bin:$PATH"
 sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
 ```
 
-Find releases built with this workflow at https://github.com/GPLaider/rufid/releases. The `Rufid-v1.1.1-source.tar.gz` archive contains the app and pinned source inputs, including patches, build scripts, and the FreeDOS source ZIPs. Its `.sha256` file verifies archive integrity. Toolchains are obtained separately, and the source bundle is not a preinstalled build environment. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party notices.
+Find [GitHub releases](https://github.com/GPLaider/rufid/releases) built with this workflow. The `Rufid-v1.2.0-source.tar.gz` archive contains the app and pinned source inputs, including patches, build scripts, and the FreeDOS source ZIPs. Use its `.sha256` file to check archive integrity. Install toolchains separately. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party notices.
 
 For a full build on Linux or WSL, install the [payload build dependencies](payloads/README.md#build-host). Set `ANDROID_HOME` to the Android SDK and stage the payloads before running Gradle.
 
@@ -140,6 +140,7 @@ See the [0.2.0 device test record](IMPLEMENTATION_STATUS.md#device-write-test).
 - [Virtual Windows boot validation](docs/VIRTUAL_BOOT_VALIDATION.md)
 - [FreeDOS BIOS boot checks](PAYLOAD_SUPPLY_CHAIN.md#freedos-bios-check)
 - [Translation guide](docs/TRANSLATING.md)
+- [Release notes v1.2.0](release-notes-v1.2.0.md)
 - [Release notes v1.1.1](release-notes-v1.1.1.md)
 - [Release notes v1.1.0](release-notes-v1.1.0.md)
 - [Release notes v1.0.0](release-notes-v1.0.0.md)
@@ -153,7 +154,7 @@ See the [0.2.0 device test record](IMPLEMENTATION_STATUS.md#device-write-test).
 
 - Package: `io.github.rufid`
 - App name: `Rufid`
-- Version: `1.1.1`
+- Version: `1.2.0`
 - Minimum Android SDK: 24
 - Target Android SDK: 36
 - License: `GPL-3.0-or-later`

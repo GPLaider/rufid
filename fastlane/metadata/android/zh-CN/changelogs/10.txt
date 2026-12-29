@@ -1,0 +1,1 @@
+对于采用标准或 SSTR 目录结构的兼容 x64 UEFI 恢复镜像，请选择 WinPE FAT32。每个文件必须小于 4 GiB。Rufid 会在占用 USB 接口前检查 ISO。Windows NTFS 模式已补上缺失的 x64 启动驱动程序，FreeDOS 现在使用活动 FAT16 分区进行 BIOS 启动。
