@@ -1,6 +1,9 @@
-# Rufid Implementation Status
+# Rufid 0.2.0 implementation snapshot
 
-Date: 2026-07-20
+This historical record covers the 2026-07-20 release candidate. Its APK
+hashes, test counts and remaining work apply to that build. See the
+[current features](README.md#current-features), [release notes](https://github.com/GPLaider/rufid/releases)
+and [virtual boot results by version](docs/VIRTUAL_BOOT_VALIDATION.md) for later changes.
 
 Target scope: clean implementation of Android boot-media writer workflows, with a full audited payload path for F-Droid.
 

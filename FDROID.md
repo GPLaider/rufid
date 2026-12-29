@@ -38,7 +38,7 @@ The app:
 - can back up a selected USB device to an Android document
 - can inspect and benchmark USB media using read-only operations
 
-A real packaged FreeDOS write was run during the current local audit on a `USB SanDisk 3.2Gen1` drive. After the write, a PC-side check confirmed that previous USB contents/partition information were replaced and the drive presented as FreeDOS media. The same drive was then recovered from FreeDOS media into one MBR exFAT volume from Rufid on the Samsung Z Flip. Rufid 0.1.1 fixes recovery volume-label derivation so USB generation strings such as `3.2Gen1` are not misread as capacity text. No FAT32 real-device format or fake-capacity destructive test was run.
+An [earlier device test](IMPLEMENTATION_STATUS.md#device-write-test) wrote the packaged FreeDOS image to a `USB SanDisk 3.2Gen1` drive. A PC check confirmed that FreeDOS media replaced the previous contents and partitions. Rufid on a Samsung Z Flip then recovered the same drive as one MBR exFAT volume. This test did not cover FAT32 formatting or destructive capacity testing.
 
 The USB recovery/reinitialize flow is described as metadata quick wipe plus FAT32 or exFAT format. It is not secure erase and not a full-disk wipe.
 
@@ -48,7 +48,7 @@ Rufid's F-Droid path is a full payload build path. It stages the current payload
 
 For payload review, Rufid uses the stricter policy in [FDROID_SOURCE_BUILD_POLICY.md](FDROID_SOURCE_BUILD_POLICY.md): source-build payloads inside the F-Droid build when technically feasible, and do not silently fall back to binary redistribution for strict-source targets.
 
-Current F-Droid payload set:
+The following payloads apply to the current source tree. Check the tagged source for each F-Droid build. The read-only EfiFs driver was added after 1.1.1.
 
 - FreeDOS minimal FAT16 image assembled from source-built FreeDOS kernel, FreeCOM, SYS, and boot sector artifacts.
 - UEFI:NTFS and the read-only EfiFs x64 NTFS driver from pinned source.
@@ -64,9 +64,7 @@ See [PAYLOAD_SUPPLY_CHAIN.md](PAYLOAD_SUPPLY_CHAIN.md), [payloads/README.md](pay
 
 ## Review Notes
 
-- The metadata file is `metadata/io.github.rufid.yml`.
-- The official F-Droid build recipe is https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/io.github.rufid.yml. F-Droid builds and publishes independently, so its version may differ from upstream releases.
-- The GitLab MR was merged; future F-Droid updates should track tagged upstream releases.
+- See [recipe maintenance](fdroid/README.md) for the official metadata, checks for tagged releases and the procedure for syncing the local copy.
 - F-Droid reviewers should verify the staged payload scripts, payload hashes, FreeDOS package-source audit/source-build manifest, 7-Zip-JBinding RAR/unRAR exclusion, and absence of opaque APK-derived payloads.
 
 ## Local F-Droid Smoke Check

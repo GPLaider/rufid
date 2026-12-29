@@ -121,13 +121,14 @@ An earlier test installed and launched Rufid on a Samsung Z Flip `SM-F766N`, And
 
 The same SanDisk drive was then recovered from FreeDOS media into one MBR exFAT volume from Rufid on the Z Flip. Rufid verified the MBR, exFAT main boot sector, checksum sector, and backup boot sector, then read-only inspection reported `OEM: EXFAT` and file system `exFAT`. Rufid 0.1.1 fixes recovery volume-label derivation so USB generation strings such as `3.2Gen1` are not misread as capacity text.
 
-See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+See the [0.2.0 device test record](IMPLEMENTATION_STATUS.md#device-write-test).
 
 ## Documentation
 
-- [Implementation status](IMPLEMENTATION_STATUS.md)
+- [Implementation snapshot for 0.2.0](IMPLEMENTATION_STATUS.md)
 - [Payload supply chain](PAYLOAD_SUPPLY_CHAIN.md)
 - [F-Droid notes](FDROID.md)
+- [F-Droid recipe maintenance](fdroid/README.md)
 - [Asset provenance](ASSET_PROVENANCE.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
