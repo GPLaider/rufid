@@ -95,6 +95,7 @@ class IsoExtractionPlanTest {
             rejects(files - file + file.copy(size = 0))
             rejects(files + file.copy(path = file.path.uppercase()))
         }
+        rejects(files.map { if (it.path.startsWith("efi/")) it.copy(path = " ${it.path}") else it })
         rejects(files.dropLast(1) + IsoFileEntry("SSTR/example.wim", 20))
         rejects(files.take(2) + listOf(IsoFileEntry("SSTR/boot.sdi", 1), IsoFileEntry("SSTR/tools/other.wim", 1)))
         rejects(files + IsoFileEntry("TOOLS/LARGE.BIN", WindowsIsoPlan.FAT32_MAX_FILE_SIZE + 1))

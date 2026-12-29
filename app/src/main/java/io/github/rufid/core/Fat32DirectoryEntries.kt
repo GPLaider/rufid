@@ -53,8 +53,10 @@ internal data class Fat32ClusterRange(
 }
 
 internal object Fat32DirectoryNames {
+    // Short names here are ASCII. Uppercasing a Unicode name can erase its
+    // identity even when the result fits in 8.3 (e.g. Straße.wim -> STRASSE.WIM).
     fun needsLongName(name: String, shortName: ByteArray): Boolean =
-        name.uppercase() != shortNameDisplay(shortName)
+        name.any { it.code > 0x7f } || name.uppercase() != shortNameDisplay(shortName)
 
     fun shortNameChecksum(shortName: ByteArray): Int {
         var sum = 0

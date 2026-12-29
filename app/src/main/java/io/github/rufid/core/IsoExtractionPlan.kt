@@ -102,9 +102,7 @@ object IsoExtractionPlanner {
             requirement.paths.none(normalizedEntries::containsKey)
         }
         if (missing.isNotEmpty()) {
-            if (WindowsInstallerRequirement.InstallImage in missing &&
-                normalizedEntries.size == entries.size && hasWinPeLayout(normalizedEntries)
-            ) {
+            if (WindowsInstallerRequirement.InstallImage in missing && hasWinPeLayout(entries)) {
                 return IsoExtractionPlan(
                     imageName = imageName,
                     support = IsoExtractionSupport.WinPe,
@@ -165,8 +163,11 @@ object IsoExtractionPlanner {
 
     // UEFI recovery media can omit the legacy root bootmgr. Require a complete
     // RAM-disk layout, not just a WIM, an EFI loader or a suggestive ISO name.
-    private fun hasWinPeLayout(files: Map<String, IsoFileEntry>): Boolean {
-        if (files.values.any { it.size !in 0..WindowsIsoPlan.FAT32_MAX_FILE_SIZE }) return false
+    private fun hasWinPeLayout(entries: List<IsoFileEntry>): Boolean {
+        // Match the paths the FAT32 writer preserves. The installer check also
+        // trims whitespace, which would mistake a directory named " EFI" for "EFI".
+        val files = entries.associateBy { it.path.lowercase() }
+        if (files.size != entries.size || files.values.any { it.size !in 0..WindowsIsoPlan.FAT32_MAX_FILE_SIZE }) return false
         if (files.keys.any(splitInstallImage::matches)) return false
         fun present(path: String) = (files[path]?.size ?: 0) > 0
         if (!present("efi/boot/bootx64.efi") || !present("efi/microsoft/boot/bcd")) return false

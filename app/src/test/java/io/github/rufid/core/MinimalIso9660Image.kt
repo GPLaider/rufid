@@ -4,7 +4,7 @@ internal class MinimalIso9660Image {
     private val files = linkedMapOf<String, FileSpec>()
 
     fun file(path: String, content: ByteArray, declaredSize: Long = content.size.toLong()): MinimalIso9660Image {
-        files[path.lowercase()] = FileSpec(content, declaredSize)
+        files[path.lowercase()] = FileSpec(path, content, declaredSize)
         return this
     }
 
@@ -12,15 +12,15 @@ internal class MinimalIso9660Image {
         val image = ByteArray((if (joliet) 64 else 40) * ISO_SECTOR_SIZE)
         val sectorAllocator = SectorAllocator(20)
         val root = DirectoryNode("")
-        for ((path, spec) in files) {
-            val parts = path.split('/').filter { it.isNotBlank() }
+        for (spec in files.values) {
+            val parts = spec.path.split('/').filter { it.isNotBlank() }
             var node = root
             for (part in parts.dropLast(1)) {
-                node = node.directories.getOrPut(part.uppercase()) { DirectoryNode(part.uppercase()) }
+                node = node.directories.getOrPut(part.lowercase()) { DirectoryNode(part) }
             }
             val sector = sectorAllocator.next()
             spec.content.copyInto(image, sector * ISO_SECTOR_SIZE)
-            node.files += FileNode(parts.last().uppercase(), sector, spec.declaredSize)
+            node.files += FileNode(parts.last(), sector, spec.declaredSize)
         }
         assignDirectorySectors(root, sectorAllocator)
         writeDirectory(image, root, root.sector, root.sector, shortNames = joliet)
@@ -49,8 +49,9 @@ internal class MinimalIso9660Image {
         image: ByteArray, node: DirectoryNode, selfSector: Int, parentSector: Int,
         shortNames: Boolean = false, joliet: Boolean = false,
     ) {
-        fun identifier(name: String, isFile: Boolean): ByteArray {
-            if (joliet) return name.toByteArray(Charsets.UTF_16BE)
+        fun identifier(original: String, isFile: Boolean): ByteArray {
+            if (joliet) return original.toByteArray(Charsets.UTF_16BE)
+            val name = original.uppercase()
             val base = if (shortNames) {
                 val extension = if ('.' in name) "." + name.substringAfterLast('.').take(3) else ""
                 name.substringBeforeLast('.').take(8) + extension
@@ -61,8 +62,8 @@ internal class MinimalIso9660Image {
         var cursor = offset
         cursor += writeDirectoryRecord(image, cursor, selfSector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = byteArrayOf(0))
         cursor += writeDirectoryRecord(image, cursor, parentSector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = byteArrayOf(1))
-        for ((name, child) in node.directories) {
-            cursor += writeDirectoryRecord(image, cursor, child.sector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = identifier(name, false))
+        for (child in node.directories.values) {
+            cursor += writeDirectoryRecord(image, cursor, child.sector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = identifier(child.name, false))
         }
         for (file in node.files) {
             cursor += writeDirectoryRecord(
@@ -117,7 +118,7 @@ internal class MinimalIso9660Image {
         bytes[offset + 7] = value.toByte()
     }
 
-    private data class FileSpec(val content: ByteArray, val declaredSize: Long)
+    private data class FileSpec(val path: String, val content: ByteArray, val declaredSize: Long)
     private data class FileNode(val name: String, val sector: Int, val size: Long)
     private data class DirectoryNode(
         val name: String,

@@ -164,10 +164,16 @@ class UsbDeviceOpenerTest {
         val complete = recovery.file("BOOT/BOOT.SDI", byteArrayOf(3))
             .file("EFI/MICROSOFT/BOOT/BCD", byteArrayOf(4)).build(joliet = true)
         val installer = recovery.file("BOOTMGR", byteArrayOf(5)).file("SOURCES/INSTALL.WIM", byteArrayOf(6)).build()
+        val wrongEfiDirectory = MinimalIso9660Image()
+            .file(" EFI/BOOT/BOOTX64.EFI", byteArrayOf(1))
+            .file(" EFI/Microsoft/Boot/BCD", byteArrayOf(2))
+            .file("boot/boot.sdi", byteArrayOf(3))
+            .file("sources/boot.wim", byteArrayOf(4))
+            .build(joliet = true)
         Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
             val activity = controller.get()
             val button = "winPeFat32ModeButton"
-            for (iso in listOf(incomplete, installer)) {
+            for (iso in listOf(incomplete, installer, wrongEfiDirectory)) {
                 val message = activity.confirmIso(iso, button)
                 assertTrue(message, message.contains(activity.getString(R.string.main_error_winpe_iso)))
             }

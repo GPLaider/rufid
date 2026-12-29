@@ -1,5 +1,6 @@
 package io.github.rufid.core
 
+import io.github.rufid.fs.Fat32ReadOnlyVolume
 import io.github.rufid.fs.WinPeFat32Verifier
 import io.github.rufid.ntfs.WindowsInstallBackendMode
 import io.github.rufid.ntfs.WindowsIsoBackendWriter
@@ -17,8 +18,8 @@ import org.junit.Test
 class WindowsIsoExtractorTest {
     @Test
     fun winPePreservesRecoveryFilesAndIgnoresInstallerOptions() {
-        for (custom in listOf(false, true)) {
-            val wim = if (custom) "SSTR/Recovery11x64.wim" else "sources/boot.wim"
+        for (wim in listOf("sources/boot.wim", "SSTR/Recovery11x64.wim", "SSTR/Straße.wim")) {
+            val custom = wim.startsWith("SSTR/")
             val sdi = if (custom) "SSTR/boot.sdi" else "boot/boot.sdi"
             val files = mapOf(
                 "EFI/BOOT/BOOTX64.EFI" to byteArrayOf(1),
@@ -32,7 +33,7 @@ class WindowsIsoExtractorTest {
                 for ((path, bytes) in files) file(path, bytes)
             }.build(joliet = custom)
             val source = ByteArraySeekableByteSource(image)
-            if (custom) {
+            if (wim == "SSTR/Recovery11x64.wim") {
                 // The primary tree uses aliases that do not match the paths in the BCD.
                 assertTrue(IsoImageReader.listFiles(source).any { it.path == "sstr/recovery.wim" })
             }
@@ -54,6 +55,10 @@ class WindowsIsoExtractorTest {
             val writes = target.writeCalls
             val inspection = BootMediaInspector(target).inspect()
             assertTrue(WinPeFat32Verifier.matches(target, inspection, CancellationToken.None))
+            if (custom) {
+                val volume = Fat32ReadOnlyVolume(target, inspection.bootSector.lba)
+                assertEquals(wim, volume.listDirectory("SSTR").single { it.name.endsWith(".wim", true) }.path)
+            }
             assertEquals(writes, target.writeCalls)
         }
     }
