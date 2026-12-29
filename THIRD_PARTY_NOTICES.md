@@ -90,7 +90,7 @@ The build applies the upstream EfiFs patches `0001-GRUB-fixes.patch` and `0001-g
 The resulting `EFI/RUFUS/NTFS_X64.EFI` is separate from the Android NTFS-3G tools.
 
 The EfiFs and GRUB GPL v3 texts are staged as `efifs-LICENSE.txt` and `grub-COPYING.txt`. The source files carry individual copyright and license notices.
-The release source archive includes the driver, both patches and both submodule source trees under `upstream/efifs/`. Only the EfiFs test fixtures are omitted.
+The release source archive includes the driver, both patches and both submodule source trees under `upstream/efifs/`. The EfiFs and GRUB test directories are omitted.
 
 ### GNU-EFI
 

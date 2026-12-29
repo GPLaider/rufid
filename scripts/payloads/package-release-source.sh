@@ -114,13 +114,13 @@ git -C "$GNU_EFI" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/uefi-ntfs/
 
 mkdir -p "$UPSTREAM/efifs"
 git -C "$EFIFS" archive --format=tar HEAD -- . ':(exclude)tests' | tar -xf - -C "$UPSTREAM/efifs"
-for submodule in gnu-efi grub; do
-  mkdir -p "$UPSTREAM/efifs/$submodule"
-  git -C "$EFIFS/$submodule" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/efifs/$submodule"
-done
+mkdir -p "$UPSTREAM/efifs/gnu-efi" "$UPSTREAM/efifs/grub"
+git -C "$EFIFS/gnu-efi" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/efifs/gnu-efi"
+git -C "$EFIFS/grub" archive --format=tar HEAD -- . ':(exclude)tests' | tar -xf - -C "$UPSTREAM/efifs/grub"
 
 mkdir -p "$UPSTREAM/wimlib"
-git -C "$WIMLIB" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/wimlib"
+git -C "$WIMLIB" archive --format=tar HEAD -- . ':(exclude)tools/libFuzzer/xml_windows/corpus/dll' \
+  | tar -xf - -C "$UPSTREAM/wimlib"
 
 mkdir -p "$UPSTREAM/ntfs-3g"
 git -C "$NTFS3G" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/ntfs-3g"
@@ -129,6 +129,8 @@ mkdir -p "$UPSTREAM/7-Zip-JBinding-4Android"
 git -C "$SEVENZIP_ANDROID" archive --format=tar HEAD -- . \
   ':(exclude)gradle/wrapper/gradle-wrapper.jar' \
   ':(exclude)sevenzipjbinding/src/androidTest' \
+  ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/CPP/ANDROID/Lzham/obj' \
+  ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/Utils/CPUTest/PipeLen/MemLat' \
   ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/check/test' \
   ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/contrib/gzip-like_CLI_wrapper_for_7z/check/files.tar' \
   ':(exclude)sevenzipjbinding/src/main/cpp/test/JavaTests/lib' \
@@ -166,15 +168,17 @@ The files under upstream/ are unmodified copies of the pinned original
 repositories. Read payloads/payloads.lock for the authoritative pinned
 repositories and commit references.
 
-The EfiFs tree omits tests/ (including filesystem test images). The two
+The EfiFs and GRUB trees omit tests/ (including filesystem test images). The two
 patches in its root are applied to its GRUB and GNU-EFI submodules by
 scripts/payloads/build-uefi-ntfs.sh before compiling the x64 NTFS driver.
 
-The 7-Zip-JBinding-4Android reference tree omits selected non-runtime subsets.
-Unmodified upstream files remain in place for the other inputs. The omitted
-paths are
+The wimlib tree omits the binary test fixture tools/libFuzzer/xml_windows/corpus/dll.
+
+The 7-Zip-JBinding-4Android reference tree omits the following non-runtime paths.
 gradle/wrapper/gradle-wrapper.jar
 sevenzipjbinding/src/androidTest
+sevenzipjbinding/src/main/cpp/p7zip/CPP/ANDROID/Lzham/obj (old Android objects and dependency files)
+sevenzipjbinding/src/main/cpp/p7zip/Utils/CPUTest/PipeLen/MemLat (compiled CPU test)
 sevenzipjbinding/src/main/cpp/p7zip/check/test (upstream test binary and data files)
 sevenzipjbinding/src/main/cpp/p7zip/contrib/gzip-like_CLI_wrapper_for_7z/check/files.tar (upstream test archive)
 sevenzipjbinding/src/main/cpp/test/JavaTests/lib (prebuilt jars used only by legacy native tests)
