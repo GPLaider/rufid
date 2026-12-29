@@ -9,6 +9,8 @@ NOTICES_SRC="$PROJECT_ROOT/THIRD_PARTY_NOTICES.md"
 
 entries=(
   "$PAYLOAD_ROOT/sources/uefi-ntfs/LICENSE.txt|uefi-ntfs-LICENSE.txt"
+  "$PAYLOAD_ROOT/sources/efifs/LICENSE|efifs-LICENSE.txt"
+  "$PAYLOAD_ROOT/sources/efifs/grub/COPYING|grub-COPYING.txt"
   "$PAYLOAD_ROOT/sources/uefi-ntfs/gnu-efi/LICENSE|gnu-efi-LICENSE.txt"
   "$PAYLOAD_ROOT/sources/uefi-ntfs/gnu-efi/licenses/LICENSE.BSD-3-Clause|gnu-efi-LICENSE-BSD-3-Clause.txt"
   "$PAYLOAD_ROOT/sources/uefi-ntfs/gnu-efi/licenses/LICENSE.GPL-2.0-or-later|gnu-efi-LICENSE-GPL-2.0-or-later.txt"
@@ -38,6 +40,12 @@ for entry in "${entries[@]}"; do
     echo "Missing required license file: $src" >&2
     exit 1
   fi
+done
+
+# Both pinned GNU-EFI revisions share these notices. Fail if they diverge.
+gnu_efi="$PAYLOAD_ROOT/sources/uefi-ntfs/gnu-efi"
+for path in "$gnu_efi"/{LICENSE,licenses/LICENSE.*}; do
+  cmp "$path" "$PAYLOAD_ROOT/sources/efifs/gnu-efi/${path#"$gnu_efi/"}"
 done
 
 rm -rf "$OUT_DIR"

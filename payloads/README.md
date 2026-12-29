@@ -15,6 +15,20 @@ Expected staged outputs:
 - `payloads/out/jniLibs/<abi>/librufidntfsstream.so` (Rufid stream tool + static libntfs-3g)
 - `payloads/out/jniLibs/<abi>/lib7-Zip-JBinding.so`
 
+## Check the x64 UEFI helper
+
+On Linux with Git, GNU Make, MinGW-w64 x86-64 GCC and binutils, Python 3,
+dosfstools and mtools, run the following from the repository root.
+
+```bash
+bash scripts/payloads/build-uefi-ntfs.sh
+bash scripts/verify/check-uefi-ntfs.sh payloads/out/assets/payloads/uefi/uefi-ntfs.img
+```
+
+This builds UEFI:NTFS and the read-only EfiFs NTFS driver from source. The
+standalone check extracts both files from their boot paths and verifies the
+x64 EFI application and boot service driver types. Neither file is signed.
+
 ## Build Host
 
 Inside the Arch WSL build host:

@@ -40,7 +40,7 @@ bash ./scripts/payloads/stage-licenses.sh
 cat > payloads/out/FDROID_SOURCE_PAYLOADS.txt <<'EOF'
 F-Droid payload staging:
 - included: FreeDOS source-built minimal FAT16 image
-- included: UEFI:NTFS
+- included: UEFI:NTFS and the read-only EfiFs x64 NTFS driver
 - included: wimlib
 - included: NTFS-3G mkntfs + Rufid stream (source-built, no FUSE)
 - included: 7-Zip-JBinding

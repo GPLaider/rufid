@@ -7,6 +7,11 @@ UEFI_NTFS_REPO=https://github.com/pbatard/uefi-ntfs.git
 UEFI_NTFS_REF=42de94dce5a0be68aab4e410494bb9d986dbcac4
 UEFI_NTFS_TAG=v2.8
 
+# EfiFs pins GRUB and its own GNU-EFI revision as gitlinks.
+EFIFS_REPO=https://github.com/pbatard/EfiFs.git
+EFIFS_REF=0f1b63b92f61f23fe17697d24df7164f1d13fa1f
+EFIFS_TAG=v1.13
+
 WIMLIB_REPO=https://github.com/ebiggers/wimlib.git
 WIMLIB_REF=77e0e2b4896e462a7ec21f59d2092ee4df2d94f4
 WIMLIB_TAG=v1.14.5

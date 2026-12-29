@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -218,12 +219,31 @@ tasks.register("verifyPayloadStage") {
         check(payloadOut.resolve("aar/sevenzipjbinding.aar").isFile) {
             "Payload packaging is enabled, but the 7-Zip-JBinding Android runtime AAR is missing."
         }
-        check(payloadOut.resolve("assets/payloads/uefi/uefi-ntfs.img").isFile) {
-            "Payload packaging is enabled, but the UEFI:NTFS helper image is missing."
+        val helper = assets.resolve("payloads/uefi/uefi-ntfs.img")
+        val helperHash = File("$helper.sha256")
+        val helperManifest = File("$helper.source.txt")
+        check(helper.isFile && helperHash.isFile && helperManifest.isFile) {
+            "The UEFI:NTFS image, checksum or source manifest is missing. Rebuild the payloads."
+        }
+        val actualHash = MessageDigest.getInstance("SHA-256").digest(helper.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(helperHash.readText().trim() == actualHash) { "UEFI:NTFS image SHA-256 mismatch." }
+        val pins = Properties().apply {
+            rootProject.file("payloads/payloads.lock").inputStream().use { load(it) }
+        }
+        val manifest = helperManifest.readLines().associate { it.substringBefore(": ") to it.substringAfter(": ") }
+        val efiPaths = listOf("EFI/BOOT/BOOTX64.EFI", "EFI/RUFUS/NTFS_X64.EFI")
+        check(manifest["Ref"] == pins.getProperty("UEFI_NTFS_REF") &&
+            manifest["Driver ref"] == pins.getProperty("EFIFS_REF") &&
+            efiPaths.all { manifest[it].orEmpty().matches(Regex("[0-9a-f]{64}")) }
+        ) {
+            "UEFI:NTFS requires the pinned x64 bootloader and NTFS driver. Rebuild the payloads."
         }
         val requiredLicenseFiles = listOf(
             "THIRD_PARTY_NOTICES.txt",
             "uefi-ntfs-LICENSE.txt",
+            "efifs-LICENSE.txt",
+            "grub-COPYING.txt",
             "gnu-efi-LICENSE.txt",
             "gnu-efi-LICENSE-BSD-3-Clause.txt",
             "gnu-efi-LICENSE-GPL-2.0-or-later.txt",

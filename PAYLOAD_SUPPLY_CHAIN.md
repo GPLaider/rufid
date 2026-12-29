@@ -17,6 +17,7 @@ Rufid does not commit generated payload binaries. Release and F-Droid builds gen
 | Payload | Upstream | Pin | Output |
 | --- | --- | --- | --- |
 | UEFI:NTFS | `https://github.com/pbatard/uefi-ntfs.git` | `42de94dce5a0be68aab4e410494bb9d986dbcac4` / `v2.8` | `assets/payloads/uefi/uefi-ntfs.img` |
+| EfiFs NTFS driver | `https://github.com/pbatard/EfiFs.git` | `0f1b63b92f61f23fe17697d24df7164f1d13fa1f` / `v1.13` | `EFI/RUFUS/NTFS_X64.EFI` inside the FAT16 helper |
 | FreeDOS source-built image | `https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/FD14-LiteUSB.zip` package/source input | input SHA-256 `857dcd2ebf9d3d094320154db5fb5b830acba6fb98f981a95a0ca7ab3350338b`; package source audit `65/65`; nested sources `62`; output SHA-256 `88ea18d67f25214428179530a1c2aa8709a3a02cb7ef26912909781620f02f3d` | `assets/payloads/dos/freedos.img` |
 | FreeDOS source-built archive | same as above | output SHA-256 `b51b5f4b462f895e3eb23bc906a18d42cdca9ee76de163ebdee6ef9f8c724c84` | `assets/payloads/dos/freedos.7z` |
 | OpenWatcom v2 toolchain | `https://github.com/open-watcom/open-watcom-v2.git` | `ec15f83f62ac025b0be76d34d608f18a6c59da20` / `2026-06-01-Build` | source-built build toolchain for strict FreeDOS build |
@@ -49,7 +50,13 @@ gradle --no-daemon :app:assembleDebug
 
 The local build host used Android NDK r29 (`29.0.14206865`) and Android SDK platform/build-tools 36. wimlib is patched during the scripted build for Android Bionic gaps around `glob()` and `futimes`/`lutimes`; 7-Zip-JBinding is patched to build against SDK 36 and the installed NDK r29.
 
-UEFI:NTFS image generation is normalized for reproducibility by pinning FAT metadata and directory-entry timestamps after image creation.
+The x64 helper contains two unsigned executables. The firmware loads `EFI/BOOT/BOOTX64.EFI`.
+When the firmware lacks NTFS support, UEFI:NTFS loads the read-only EfiFs driver from `EFI/RUFUS/NTFS_X64.EFI`.
+The build exports both pinned source trees with their own GNU-EFI gitlinks, applies the two patches supplied by EfiFs to its GRUB and GNU-EFI sources, and passes `FILESYSTEMS=ntfs` to make.
+The build fixes the EFI and FAT timestamps and keeps temporary paths out of the binaries.
+It reads both files back, compares them with the build outputs and checks their PE architecture and subsystem.
+The image has SHA-256 and source sidecars with component hashes. Different MinGW versions or thread models can produce different images.
+The old `RUFID_EFI_DRIVER_DIR` input is no longer accepted.
 
 The FreeDOS audit step extracts package ZIPs from the official LiteUSB image, verifies that every package ZIP contains corresponding `SOURCE/` entries, and stages the audit outside the APK at `payloads/out/source-provenance/freedos/`. The current audit checks `65` package ZIPs, all with `SOURCE/` entries, including `62` nested `SOURCES.ZIP` archives.
 
@@ -69,7 +76,7 @@ Current F-Droid payload set:
 
 - included: FreeDOS source-built FAT16 boot image
 - included: FreeDOS source-built archive/provenance/package-source audit
-- included: UEFI:NTFS
+- included: UEFI:NTFS and the EfiFs x64 NTFS driver
 - included: wimlib Android libraries and Rufid JNI bridge
 - included: NTFS-3G `mkntfs` and Rufid NTFS stream tool
 - included: 7-Zip-JBinding Android libraries

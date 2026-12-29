@@ -7,7 +7,7 @@ Rufid and bundled components are provided without warranty, express or implied.
 For builds made by the current release workflow, visit
 https://github.com/GPLaider/rufid/releases
 Pick the tag matching the installed Rufid version.
-`Rufid-v<version>-source.tar.gz` contains application source, local patches, build scripts, and pinned upstream native inputs in `upstream/` including UEFI:NTFS/GNU-EFI, NTFS-3G, wimlib, the Android 7-Zip-JBinding fork and FreeDOS kernel/FreeCOM source zips.
+`Rufid-v<version>-source.tar.gz` contains application source, local patches, build scripts, and pinned upstream native inputs in `upstream/` including UEFI:NTFS/GNU-EFI, EfiFs/GRUB, NTFS-3G, wimlib, the Android 7-Zip-JBinding fork and FreeDOS kernel/FreeCOM source zips.
 Build toolchains including OpenWatcom are separate prerequisites.
 `scripts/payloads/package-release-source.sh` creates source companions.
 For source access to prior versions, also see each matching tag and `payloads/payloads.lock`.
@@ -77,10 +77,20 @@ UEFI:NTFS is built from the pinned helper source by `scripts/payloads/build-uefi
 The source carries GNU GPL version 2 license text in `payloads/sources/uefi-ntfs/LICENSE.txt`, staged as `assets/licenses/uefi-ntfs-LICENSE.txt`.
 The `boot.c` source carries GNU GPL version 2 or later notices.
 
-The build script runs `make` with `SOURCE_DATE_EPOCH=315532800`, creates a FAT16 `uefi-ntfs.img` with `mkfs.vfat`, copies the built EFI binary, normalizes FAT timestamps with `scripts/payloads/normalize-fat-timestamps.py`, and writes a SHA-256 sidecar.
+The build script runs `make` with `SOURCE_DATE_EPOCH=315532800`, creates a FAT16 `uefi-ntfs.img` with `mkfs.vfat`, copies the loader and driver, normalizes FAT timestamps with `scripts/payloads/normalize-fat-timestamps.py`, and writes a SHA-256 sidecar.
 No signing step is in the build script.
 
 Corresponding source is the uefi-ntfs source at the URL and commit above, its GNU-EFI submodule below, and the build script in this repository.
+
+### EfiFs and GRUB
+
+Rufid builds the read-only x64 NTFS boot service driver from [EfiFs v1.13](https://github.com/pbatard/EfiFs/tree/0f1b63b92f61f23fe17697d24df7164f1d13fa1f).
+The pinned GRUB submodule is [f10ad08fa2a02dce95774c1b5caee38254b30531](https://gitlab.freedesktop.org/gnu-grub/grub/-/tree/f10ad08fa2a02dce95774c1b5caee38254b30531).
+The build applies the upstream EfiFs patches `0001-GRUB-fixes.patch` and `0001-gnu-efi-fixes.patch` to the two submodules before compiling the NTFS target.
+The resulting `EFI/RUFUS/NTFS_X64.EFI` is separate from the Android NTFS-3G tools.
+
+The EfiFs and GRUB GPL v3 texts are staged as `efifs-LICENSE.txt` and `grub-COPYING.txt`. The source files carry individual copyright and license notices.
+The release source archive includes the driver, both patches and both submodule source trees under `upstream/efifs/`. Only the EfiFs test fixtures are omitted.
 
 ### GNU-EFI
 
@@ -93,7 +103,8 @@ EDK II derived code is noted as BSD-3-Clause-Patent in `licenses/LICENSE.edk2`.
 
 Staged files under `assets/licenses/` are `gnu-efi-LICENSE.txt`, `gnu-efi-LICENSE-BSD-3-Clause.txt`, `gnu-efi-LICENSE-GPL-2.0-or-later.txt`, `gnu-efi-LICENSE-GPL-3.0-or-later.txt`, `gnu-efi-LICENSE-LGPL-3.0-or-later.txt`, `gnu-efi-LICENSE-edk2.txt`, and `gnu-efi-LICENSE-efilib.txt`.
 
-Corresponding source is the GNU-EFI submodule at commit `8a45cdb08cfb9653fc5a2fb659487d04a8af4f45` inside the uefi-ntfs source above.
+EfiFs pins a second GNU-EFI source tree at `3cf072ace613e4459a0308b06309f4072cf4aa36`. Both source trees are in the release archive.
+License staging checks that the two GNU-EFI revisions have identical license texts before sharing the files listed above.
 
 ### NTFS-3G
 

@@ -5,61 +5,68 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
 source "$SCRIPT_DIR/common.sh"
 
-need git
-need make
-need dd
-need mkfs.vfat
-need mcopy
-need mmd
-need touch
+for tool in git make tar dd mkfs.vfat mcopy mmd touch x86_64-w64-mingw32-gcc; do
+  need "$tool"
+done
 
 src="$PAYLOAD_ROOT/sources/uefi-ntfs"
+efifs="$PAYLOAD_ROOT/sources/efifs"
 out_file="$PAYLOAD_ROOT/out/assets/payloads/uefi/uefi-ntfs.img"
 image_size_kib="${RUFID_UEFI_NTFS_IMAGE_KIB:-16384}"
-source_date_epoch=315532800
-
-if [[ ! -d "$src/.git" ]]; then
-  "$SCRIPT_DIR/fetch-sources.sh"
-fi
-
-git -C "$src" checkout --detach "$UEFI_NTFS_REF"
-git -C "$src" submodule update --init --recursive
-SOURCE_DATE_EPOCH="$source_date_epoch" make -B -C "$src"
-
-bootloader="$(find "$src" -type f \( -iname 'uefi-ntfs*.efi' -o -iname 'bootx64.efi' -o -iname 'boot.efi' \) | head -n 1)"
-if [[ -z "$bootloader" ]]; then
-  echo "Could not find a built UEFI:NTFS EFI binary under $src" >&2
-  exit 1
-fi
-
-mkdir -p "$(dirname "$out_file")"
-rm -f "$out_file"
-dd if=/dev/zero of="$out_file" bs=1024 count="$image_size_kib" status=none
-
-mkfs_args=(-F 16 -n UEFI_NTFS -i 52554649)
-if mkfs.vfat --help 2>&1 | grep -q -- '--invariant'; then
-  mkfs_args+=(--invariant)
-fi
-mkfs.vfat "${mkfs_args[@]}" "$out_file" >/dev/null
-
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf "$tmp_dir"' EXIT
-stable_bootloader="$tmp_dir/bootx64.efi"
-cp "$bootloader" "$stable_bootloader"
-touch -d '@315532800' "$stable_bootloader"
-
-mmd -i "$out_file" ::/efi ::/efi/boot
-mcopy -m -i "$out_file" "$stable_bootloader" ::/efi/boot/bootx64.efi
+export SOURCE_DATE_EPOCH=315532800 TZ=UTC
 
 if [[ -n "${RUFID_EFI_DRIVER_DIR:-}" ]]; then
-  find "$RUFID_EFI_DRIVER_DIR" -maxdepth 1 -type f -iname '*.efi' -print0 |
-    while IFS= read -r -d '' driver; do
-      stable_driver="$tmp_dir/$(basename "$driver")"
-      cp "$driver" "$stable_driver"
-      touch -d '@315532800' "$stable_driver"
-      mcopy -m -i "$out_file" "$stable_driver" "::/$(basename "$driver")"
-    done
+  echo "Remove RUFID_EFI_DRIVER_DIR. Rufid now builds its NTFS driver from pinned source." >&2
+  exit 1
 fi
+if [[ ! -e "$src/gnu-efi/.git" || ! -e "$efifs/gnu-efi/.git" || ! -e "$efifs/grub/.git" ]]; then
+  fetch_uefi_sources
+fi
+
+# Export the pinned trees into an empty directory. Never pick up a stale EFI
+# binary, a dirty checkout or patches from an earlier driver build.
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+export_tree() {
+  mkdir -p "$3"
+  git -C "$1" archive "$2" | tar -xf - -C "$3"
+}
+boot_src="$tmp_dir/uefi-ntfs"
+driver_src="$tmp_dir/efifs"
+boot_gnu_efi="$(git -C "$src" rev-parse "$UEFI_NTFS_REF:gnu-efi")"
+driver_gnu_efi="$(git -C "$efifs" rev-parse "$EFIFS_REF:gnu-efi")"
+grub="$(git -C "$efifs" rev-parse "$EFIFS_REF:grub")"
+export_tree "$src" "$UEFI_NTFS_REF" "$boot_src"
+export_tree "$src/gnu-efi" "$boot_gnu_efi" "$boot_src/gnu-efi"
+export_tree "$efifs" "$EFIFS_REF" "$driver_src"
+export_tree "$efifs/gnu-efi" "$driver_gnu_efi" "$driver_src/gnu-efi"
+export_tree "$efifs/grub" "$grub" "$driver_src/grub"
+
+# Use EfiFs's own GNU-EFI build patches and compile just its read-only NTFS driver.
+git -C "$driver_src/grub" apply --no-index ../0001-GRUB-fixes.patch
+git -C "$driver_src/gnu-efi" apply --no-index ../0001-gnu-efi-fixes.patch
+# Upstream's version check only strips -win32. Debian also ships -posix.
+version="$(x86_64-w64-mingw32-gcc -dumpversion)"
+IFS=. read -r major minor _ <<<"${version%%-*}"
+make_args=(ARCH=x64 CROSS_COMPILE=x86_64-w64-mingw32- GCCVERSION="$major" GCCMINOR="${minor:-0}")
+make -j1 -C "$boot_src" "${make_args[@]}"
+# Keep EfiFs from embedding the absolute build path in GRUB_FILE.
+make -j1 -C "$driver_src" "${make_args[@]}" DRIVER_MAKEFILE=../Make.common FILESYSTEMS=ntfs
+
+bootloader="$boot_src/boot.efi"
+driver="$driver_src/src/ntfs_x64.efi"
+touch -c -d "@$SOURCE_DATE_EPOCH" "$bootloader" "$driver"
+
+image="$tmp_dir/uefi-ntfs.img"
+dd if=/dev/zero of="$image" bs=1024 count="$image_size_kib" status=none
+mkfs_args=(-F 16 -n UEFI_NTFS -i 52554649)
+if mkfs.vfat --help 2>&1 | grep -- '--invariant' >/dev/null; then
+  mkfs_args+=(--invariant)
+fi
+mkfs.vfat "${mkfs_args[@]}" "$image" >/dev/null
+mmd -i "$image" ::/EFI ::/EFI/BOOT ::/EFI/RUFUS
+mcopy -m -i "$image" "$bootloader" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -m -i "$image" "$driver" ::/EFI/RUFUS/NTFS_X64.EFI
 
 python_bin="${PYTHON:-}"
 if [[ -z "$python_bin" ]]; then
@@ -69,15 +76,23 @@ if [[ -z "$python_bin" ]]; then
     python_bin=python
   fi
 fi
-"$python_bin" "$SCRIPT_DIR/normalize-fat-timestamps.py" "$out_file"
+"$python_bin" "$SCRIPT_DIR/normalize-fat-timestamps.py" "$image"
+bash "$SCRIPT_DIR/../verify/check-uefi-ntfs.sh" "$image" "$bootloader" "$driver"
 
+mkdir -p "$(dirname "$out_file")"
+mv "$image" "$out_file"
 write_sha256_sidecar "$out_file"
 cat > "$out_file.source.txt" <<EOF
 Source: $UEFI_NTFS_REPO
 Ref: $UEFI_NTFS_REF
-Built EFI: $bootloader
-SOURCE_DATE_EPOCH: $source_date_epoch
-Optional driver dir: ${RUFID_EFI_DRIVER_DIR:-not provided}
+GNU-EFI: $boot_gnu_efi
+Driver: $EFIFS_REPO
+Driver ref: $EFIFS_REF
+Driver GNU-EFI: $driver_gnu_efi
+Driver GRUB: $grub
+EFI/BOOT/BOOTX64.EFI: $(sha256_file "$bootloader")
+EFI/RUFUS/NTFS_X64.EFI: $(sha256_file "$driver")
+SOURCE_DATE_EPOCH: $SOURCE_DATE_EPOCH
 Output: payloads/uefi/uefi-ntfs.img
 EOF
 

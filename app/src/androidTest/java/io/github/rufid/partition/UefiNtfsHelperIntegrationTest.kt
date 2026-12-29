@@ -64,7 +64,7 @@ class UefiNtfsHelperIntegrationTest {
 
         val verifier = UefiNtfsSecureBootVerifier()
         when (actualHash) {
-            SOURCE_BUILT_HELPER_SHA256 -> assertFalse(
+            in SOURCE_BUILT_HELPER_HASHES -> assertFalse(
                 "Source-built unsigned UEFI:NTFS helper must not be accepted as a signed payload.",
                 verifier.matchesPinnedSignedPayload(helper, UefiArchitecture.X64),
             )
@@ -75,7 +75,7 @@ class UefiNtfsHelperIntegrationTest {
             else -> {
                 require(expectedSourceOverride != null) {
                     "Unknown packaged UEFI:NTFS helper SHA-256 $actualHash; expected source-built " +
-                        "$SOURCE_BUILT_HELPER_SHA256, legacy signed $LEGACY_SIGNED_HELPER_SHA256, " +
+                        "$SOURCE_BUILT_HELPER_HASHES, legacy signed $LEGACY_SIGNED_HELPER_SHA256, " +
                         "or explicit expectedSourceSha256 for an alternate source toolchain."
                 }
                 assertFalse(
@@ -141,7 +141,11 @@ class UefiNtfsHelperIntegrationTest {
 
     private companion object {
         const val HELPER_ASSET = "payloads/uefi/uefi-ntfs.img"
-        const val SOURCE_BUILT_HELPER_SHA256 = "941943fc6cc686ab8ca7fe129004146a68cc943d8b34644de0d8f5ec8f8514c3"
+        // Ubuntu 24.04, MinGW-w64 GCC 13, with the Win32 and POSIX thread models.
+        val SOURCE_BUILT_HELPER_HASHES = setOf(
+            "a8d7a37226a6b45a8c36f4e8a0c51bc9d832c7c5770c05071385e8132eda4e37",
+            "756240016b0e07325a9165a372f7755dee90bdf5b8525240a8f5d4ffa76c3166",
+        )
         const val LEGACY_SIGNED_HELPER_SHA256 = "72683fa1250eeea772d3399277b434d4e55ba8dd0dc926e52d817e701fc2eb9e"
         val HEX_SHA256 = Regex("[0-9a-f]{64}")
         const val DEVICE_SIZE = 64L * 1024L * 1024L

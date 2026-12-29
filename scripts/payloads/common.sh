@@ -30,8 +30,18 @@ clone_pinned() {
   if [[ ! -d "$dir/.git" ]]; then
     git clone "$repo" "$dir"
   fi
-  git -C "$dir" fetch --tags --force origin
+  # Fetch only the parent history. The pinned checkout selects its gitlinks.
+  # Recursing through every tag also requests unrelated, obsolete submodules.
+  git -C "$dir" fetch --no-recurse-submodules --tags --force origin
   git -C "$dir" checkout --detach "$ref"
+}
+
+fetch_uefi_sources() {
+  clone_pinned "$UEFI_NTFS_REPO" "$UEFI_NTFS_REF" "$PAYLOAD_ROOT/sources/uefi-ntfs"
+  git -C "$PAYLOAD_ROOT/sources/uefi-ntfs" submodule update --init --recursive
+
+  clone_pinned "$EFIFS_REPO" "$EFIFS_REF" "$PAYLOAD_ROOT/sources/efifs"
+  git -C "$PAYLOAD_ROOT/sources/efifs" submodule update --init --depth 1 -- gnu-efi grub
 }
 
 sha256_file() {
