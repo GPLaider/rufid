@@ -52,24 +52,26 @@ Inside Arch WSL:
 
 ```bash
 cd /mnt/c/path/to/rufid
-./scripts/wsl/arch-rufid-buildhost.sh
+bash scripts/wsl/arch-rufid-buildhost.sh
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+gradle_bin="$(bash scripts/install-gradle.sh)"
+export PATH="$gradle_bin:$JAVA_HOME/bin:$PATH"
 ```
 
-Then install an Android NDK and set `ANDROID_NDK_HOME` before building Android native payloads.
-
-The pinned helper for the current Android NDK stable channel is:
+The Java and Gradle settings above apply to the current shell. Install the pinned Android NDK before building native payloads.
 
 ```bash
 cd /mnt/c/path/to/rufid
-./scripts/wsl/install-android-ndk-r29.sh
+bash scripts/wsl/install-android-ndk-r29.sh
 export ANDROID_NDK_HOME=/opt/android/android-ndk-r29
 export ANDROID_API=24
 ```
 
-For Android Gradle projects that need Linux SDK build tools:
+Install Platform 36, Build Tools 35.0.0 and 36.0.0, and CMake 3.22.1. Then run the same staging script as the release workflow.
 
 ```bash
-./scripts/wsl/install-android-sdk-linux.sh
+bash scripts/wsl/install-android-sdk-linux.sh
 export ANDROID_HOME=/opt/android/sdk
 export ANDROID_SDK_ROOT=/opt/android/sdk
+bash scripts/fdroid/stage-source-payloads.sh
 ```

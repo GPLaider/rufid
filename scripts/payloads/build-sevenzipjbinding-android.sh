@@ -33,7 +33,7 @@ fi
 
 src="$PAYLOAD_ROOT/sources/7-Zip-JBinding-4Android"
 if [[ ! -d "$src/.git" ]]; then
-  "$SCRIPT_DIR/fetch-sources.sh"
+  bash "$SCRIPT_DIR/fetch-sources.sh"
 fi
 
 git -C "$src" checkout --detach "$SEVENZIP_JBINDING_ANDROID_REF"

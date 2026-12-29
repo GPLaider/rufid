@@ -40,7 +40,9 @@ set -o pipefail
 "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk_root" \
   "platform-tools" \
   "platforms;android-36" \
-  "build-tools;36.0.0"
+  "build-tools;35.0.0" \
+  "build-tools;36.0.0" \
+  "cmake;3.22.1"
 
 profile_file="/etc/profile.d/rufid-android-sdk.sh"
 if [[ -w "$(dirname "$profile_file")" ]]; then

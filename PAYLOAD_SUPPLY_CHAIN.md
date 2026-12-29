@@ -31,24 +31,21 @@ The authoritative machine-readable pins are in `payloads/payloads.lock`.
 ## Local Build
 
 ```bash
-./scripts/wsl/arch-rufid-buildhost.sh
-./scripts/wsl/install-android-ndk-r29.sh
-./scripts/wsl/install-android-sdk-linux.sh
+bash scripts/wsl/arch-rufid-buildhost.sh
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+gradle_bin="$(bash scripts/install-gradle.sh)"
+export PATH="$gradle_bin:$JAVA_HOME/bin:$PATH"
+bash scripts/wsl/install-android-ndk-r29.sh
+bash scripts/wsl/install-android-sdk-linux.sh
 
 export ANDROID_NDK_HOME=/opt/android/android-ndk-r29
 export ANDROID_HOME=/opt/android/sdk
-export ANDROID_SDK_ROOT=/opt/android/sdk
-export ANDROID_API=24
-
-./scripts/payloads/fetch-sources.sh
-./scripts/payloads/build-freedos-from-source.sh
-./scripts/payloads/build-uefi-ntfs.sh
-./scripts/payloads/build-wimlib-android.sh
-./scripts/payloads/build-sevenzipjbinding-android.sh
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+bash scripts/fdroid/stage-source-payloads.sh
 gradle --no-daemon :app:assembleDebug
 ```
 
-The local build host used Android NDK r29 (`29.0.14206865`) and Android SDK platform/build-tools 36. wimlib is patched during the scripted build for Android Bionic gaps around `glob()` and `futimes`/`lutimes`; 7-Zip-JBinding is patched to build against SDK 36 and the installed NDK r29.
+The local build host used Android NDK r29 (`29.0.14206865`) and Android SDK Platform 36 with Build Tools 35.0.0 and 36.0.0. wimlib is patched during the scripted build for Android Bionic gaps around `glob()` and `futimes`/`lutimes`; 7-Zip-JBinding is patched to build against SDK 36 and the installed NDK r29.
 
 The x64 helper contains two unsigned executables. The firmware loads `EFI/BOOT/BOOTX64.EFI`.
 When the firmware lacks NTFS support, UEFI:NTFS loads the read-only EfiFs driver from `EFI/RUFUS/NTFS_X64.EFI`.
