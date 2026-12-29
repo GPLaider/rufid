@@ -157,6 +157,7 @@ for entry in "${abis[@]}"; do
       export LDFLAGS="-Wl,-z,max-page-size=16384"
     fi
     CC="$cc" \
+    CFLAGS="${CFLAGS:--g -O2} -ffile-prefix-map=$PROJECT_ROOT=. -fdebug-compilation-dir=." \
     AR="$ar" \
     RANLIB="$ranlib" \
     STRIP="$strip" \

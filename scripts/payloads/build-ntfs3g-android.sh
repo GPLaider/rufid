@@ -186,7 +186,7 @@ for entry in "${abis[@]}"; do
   export RANLIB="$ranlib"
   # API level comes from the NDK clang triple (*-android${api}-clang), not -D__ANDROID_API__.
   # Manual -D__ANDROID_API__ redefines the NDK builtin and is forbidden.
-  export CFLAGS="-O2 -fPIE -fPIC -DANDROID"
+  export CFLAGS="-O2 -fPIE -fPIC -DANDROID -ffile-prefix-map=$PROJECT_ROOT=. -fdebug-compilation-dir=."
   export LDFLAGS="-pie -fPIE -Wl,--gc-sections -Wl,-z,max-page-size=16384"
   export LIBS="-lc -ldl"
   # No FUSE driver; keep ntfsprogs (mkntfs) + libntfs-3g.

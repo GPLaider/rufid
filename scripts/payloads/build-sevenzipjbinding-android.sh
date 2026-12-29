@@ -73,6 +73,15 @@ else
 fi
 
 cmake_file="$src/sevenzipjbinding/CMakeLists.txt"
+# Keep checkout paths out of the debug data used to compute ELF build IDs.
+if ! grep -Fq -- '-ffile-prefix-map=' "$cmake_file"; then
+  cat >>"$cmake_file" <<'EOF'
+
+target_compile_options(${TARGET} PRIVATE
+    "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=."
+    "-fdebug-compilation-dir=.")
+EOF
+fi
 perl -0pi -e '
   s/^\s*\$\{SEVEN_ZIP_SRC\}\/CPP\/7zip\/Archive\/Rar\/Rar(?:5)?Handler\.cpp\r?\n//mg;
   s/^\s*\$\{SEVEN_ZIP_SRC\}\/CPP\/7zip\/Compress\/Rar(?:1Decoder|2Decoder|3Decoder|3Vm|5Decoder|CodecsRegister)\.cpp\r?\n//mg;
