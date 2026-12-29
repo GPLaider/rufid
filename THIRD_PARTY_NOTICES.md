@@ -179,8 +179,16 @@ Archive SHA-256 `857dcd2ebf9d3d094320154db5fb5b830acba6fb98f981a95a0ca7ab3350338
 
 Rufid builds the staged FreeDOS kernel, SYS, FAT boot sector, and FreeCOM from package source archives carried inside the official FreeDOS 1.4 LiteUSB archive.
 The archive is used as package and source input.
-The staged `freedos.img` is assembled from the source-built kernel, FreeCOM, SYS, and boot sector.
-`scripts/payloads/build-freedos-from-source.sh` extracts the package set, verifies source entries with `scripts/payloads/audit-freedos-package-sources.py`, expands sources with `scripts/payloads/prepare-freedos-source-build.py`, patches the SYS makefile link command to add `-fe=sys.com`, builds with OpenWatcom, and assembles the image with `scripts/payloads/assemble-freedos-image.py`.
+The first sector of `freedos.img` contains the Free FDISK 1.4.3 boot code
+from `BASE/fdisk.zip` in that same source input. Free FDISK is maintained by
+Bernd Boeckmann and credits Brian E. Reifsnyder and Bernd Boeckmann.
+Its package metadata identifies GNU GPL version 2. The package notice is
+staged as `assets/licenses/FreeDOS-FDISK-LSM.txt` alongside the GPL version 2
+text in `FreeDOS-kernel-COPYING.txt`. The release source includes the original
+`SOURCE/FDISK/SOURCES.ZIP`. NASM assembles `BOOTNORM.ASM`, and Rufid fills the
+disk ID and one active FAT16 partition entry in the resulting sector.
+
+`scripts/payloads/build-freedos-from-source.sh` extracts the package set, verifies source entries with `scripts/payloads/audit-freedos-package-sources.py`, expands sources with `scripts/payloads/prepare-freedos-source-build.py`, patches the SYS makefile link command to add `-fe=sys.com`, substitutes a fixed build timestamp for the kernel, SYS and FreeCOM version strings, builds with OpenWatcom, and assembles the image with `scripts/payloads/assemble-freedos-image.py`.
 
 FreeDOS kernel license text is `payloads/build/freedos-source-build/components/BASE__kernel/kernel/COPYING`, staged as `assets/licenses/FreeDOS-kernel-COPYING.txt`.
 FreeCOM license text is `payloads/build/freedos-source-build/components/BASE__freecom/freecom/license`, staged as `assets/licenses/FreeDOS-FreeCOM-license.txt`.

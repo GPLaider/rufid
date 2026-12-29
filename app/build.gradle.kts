@@ -1,3 +1,5 @@
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -243,6 +245,34 @@ tasks.register("verifyPayloadStage") {
         check(payloadOut.resolve("aar/sevenzipjbinding.aar").isFile) {
             "Payload packaging is enabled, but the 7-Zip-JBinding Android runtime AAR is missing."
         }
+        val dos = assets.resolve("payloads/dos/freedos.img")
+        val dosArchive = assets.resolve("payloads/dos/freedos.7z")
+        for (file in listOf(dos, dosArchive)) {
+            val checksum = File("$file.sha256")
+            check(file.isFile && checksum.isFile) { "Missing FreeDOS payload or checksum for ${file.name}." }
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            check(checksum.readText().trim() == digest.digest().joinToString("") { "%02x".format(it) }) {
+                "FreeDOS SHA-256 mismatch for ${file.name}."
+            }
+        }
+        val sizeFile = File("$dos.size")
+        check(dos.length() == 32L * 1024 * 1024 && sizeFile.isFile && sizeFile.readText().trim().toLongOrNull() == dos.length()) {
+            "Incorrect FreeDOS image size. Rebuild the payloads."
+        }
+        val mbr = ByteBuffer.wrap(dos.inputStream().use { it.readNBytes(512) }).order(ByteOrder.LITTLE_ENDIAN)
+        check(mbr.getShort(510) == 0xaa55.toShort() && mbr.get(446) == 0x80.toByte() &&
+            mbr.get(450) == 0x0e.toByte() && mbr.getInt(454) == 2048 && mbr.getInt(458) == 63488
+        ) {
+            "FreeDOS needs an active FAT16 LBA partition. Rebuild the payloads."
+        }
         val helper = assets.resolve("payloads/uefi/uefi-ntfs.img")
         val helperHash = File("$helper.sha256")
         val helperManifest = File("$helper.source.txt")
@@ -288,6 +318,7 @@ tasks.register("verifyPayloadStage") {
             "p7zip-Lzham-LICENSE.txt",
             "FreeDOS-kernel-COPYING.txt",
             "FreeDOS-FreeCOM-license.txt",
+            "FreeDOS-FDISK-LSM.txt",
         )
         val missingLicenseFiles = requiredLicenseFiles.filterNot { name ->
             payloadOut.resolve("assets/licenses/$name").isFile

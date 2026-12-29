@@ -47,8 +47,8 @@ F-Droid payload staging:
 
 FreeDOS uses the official FreeDOS 1.4 LiteUSB archive only as the verified
 package/source input. The staged payload image is assembled from source-built
-FreeDOS kernel, FreeCOM, SYS, and boot sector artifacts using a pinned
-source-built OpenWatcom toolchain.
+FreeDOS kernel, FreeCOM, SYS, FAT boot sector and Free FDISK MBR using a
+pinned source-built OpenWatcom toolchain and NASM.
 
 NTFS-3G git has no generated configure; F-Droid sudo must provide
 libgcrypt20-dev and libgpg-error-dev so autoreconf can expand AM_PATH_LIBGCRYPT.

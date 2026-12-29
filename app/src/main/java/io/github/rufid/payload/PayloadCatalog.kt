@@ -61,7 +61,7 @@ object PayloadCatalog {
             kind = PayloadKind.Asset,
             packagedPath = "payloads/dos/freedos.img",
             upstream = "https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/",
-            license = "FreeDOS package licenses; kernel, FreeCOM, SYS, and image are built from source",
+            license = "FreeDOS package licenses including Free FDISK, kernel, FreeCOM and SYS",
             buildScript = "scripts/payloads/build-freedos-from-source.sh",
         ),
         PayloadItem(

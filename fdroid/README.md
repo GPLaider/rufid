@@ -41,7 +41,9 @@ The [source build policy](../FDROID_SOURCE_BUILD_POLICY.md) and
 [payload review notes](../FDROID.md#payloads) describe the FreeDOS, UEFI:NTFS,
 wimlib, NTFS-3G and 7-Zip builds. Rufid 1.1.1 lacks the x64 NTFS boot driver.
 The subsequent EfiFs integration needs a new release tag before F-Droid can
-pick it up. See the [boot test results](../docs/VIRTUAL_BOOT_VALIDATION.md).
+pick it up. The [FreeDOS partition fix](../PAYLOAD_SUPPLY_CHAIN.md#freedos-bios-check)
+also postdates 1.1.1. Check the [UEFI results](../docs/VIRTUAL_BOOT_VALIDATION.md)
+for the exact limits of the boot tests.
 
 Use the [full build instructions](../README.md#build-from-source) to check the
 current Rufid source separately from the tagged F-Droid build.

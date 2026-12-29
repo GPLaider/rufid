@@ -59,7 +59,7 @@ Payload packaging is enabled by default. Use `-Prufid.includePayloads=false` onl
 
 `build-freedos.sh` remains as a legacy developer audit helper for the official FreeDOS LiteUSB image. It is not the F-Droid staging path.
 
-`build-freedos-from-source.sh` is the F-Droid path. It uses the official LiteUSB archive only to recover the FreeDOS package set and corresponding source archives, expands the nested `SOURCES.ZIP` files, builds the FreeDOS kernel, FreeCOM, SYS, and FAT boot sector with pinned OpenWatcom v2 tooling, and assembles the bootable FAT16 image from those source-built artifacts.
+`build-freedos-from-source.sh` is the F-Droid path. It uses the official LiteUSB archive only to recover the FreeDOS package set and corresponding source archives, expands the nested `SOURCES.ZIP` files, builds the FreeDOS kernel, FreeCOM, SYS, and FAT boot sector with pinned OpenWatcom v2 tooling, then uses NASM to assemble Free FDISK’s MBR. The disk has one active FAT16 partition. See the [BIOS check](../PAYLOAD_SUPPLY_CHAIN.md#freedos-bios-check).
 
 ## F-Droid Source-Staged Hashes
 

@@ -30,10 +30,10 @@ Strict FreeDOS source build requirements:
 - expand the `SOURCES.ZIP` archives for the selected package set
 - build or provide a source-built 16-bit DOS toolchain
 - build at least the boot kernel, FreeCOM, and required boot/install tools
-- assemble a FAT boot image from those source-built artifacts
+- assemble an active FAT16 partition with a source-built Free FDISK MBR
 - record the build manifest and SHA-256 hashes
 
 The current strict path expands the nested package source archives, builds the
 FreeDOS kernel, FreeCOM, SYS, and FAT boot sector with a pinned OpenWatcom v2
-toolchain, then assembles a minimal FAT16 image from those source-built
-artifacts. `FD14LITE.img` is used only to recover the package/source set.
+toolchain, assembles the Free FDISK master boot record with NASM and
+places the FAT16 volume in the active partition. `FD14LITE.img` is used only to recover the package/source set.

@@ -31,6 +31,7 @@ entries=(
   "$PAYLOAD_ROOT/sources/7-Zip-JBinding-4Android/sevenzipjbinding/src/main/cpp/p7zip/CPP/7zip/Compress/Lzham/LICENSE|p7zip-Lzham-LICENSE.txt"
   "$PAYLOAD_ROOT/build/freedos-source-build/components/BASE__kernel/kernel/COPYING|FreeDOS-kernel-COPYING.txt"
   "$PAYLOAD_ROOT/build/freedos-source-build/components/BASE__freecom/freecom/license|FreeDOS-FreeCOM-license.txt"
+  "$PAYLOAD_ROOT/build/freedos-package-audit/PKG-INFO/fdisk.lsm|FreeDOS-FDISK-LSM.txt"
   "$NOTICES_SRC|THIRD_PARTY_NOTICES.txt"
 )
 

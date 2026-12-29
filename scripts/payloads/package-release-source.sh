@@ -94,12 +94,16 @@ SEVENZIP_ANDROID_COMMIT="$(git -C "$SEVENZIP_ANDROID" rev-parse HEAD)"
 
 FREECOM_REL="BASE__freecom/SOURCE/FREECOM/SOURCES.ZIP"
 KERNEL_REL="BASE__kernel/SOURCE/KERNEL/SOURCES.ZIP"
+FDISK_REL="BASE__fdisk/SOURCE/FDISK/SOURCES.ZIP"
 FREECOM_SRC="$FREEDOS_TREE/$FREECOM_REL"
 KERNEL_SRC="$FREEDOS_TREE/$KERNEL_REL"
+FDISK_SRC="$FREEDOS_TREE/$FDISK_REL"
 [[ -s "$FREECOM_SRC" ]] || fail "Missing or empty FreeCOM source archive: $FREECOM_SRC"
 [[ -s "$KERNEL_SRC" ]] || fail "Missing or empty FreeDOS kernel source archive: $KERNEL_SRC"
+[[ -s "$FDISK_SRC" ]] || fail "Missing or empty Free FDISK source archive: $FDISK_SRC"
 FREECOM_SHA256="$(sha256_file "$FREECOM_SRC")"
 KERNEL_SHA256="$(sha256_file "$KERNEL_SRC")"
+FDISK_SHA256="$(sha256_file "$FDISK_SRC")"
 
 UPSTREAM="$STAGE/upstream"
 mkdir -p "$UPSTREAM"
@@ -142,6 +146,9 @@ cp -- "$FREECOM_SRC" "$UPSTREAM/freedos/$FREECOM_REL"
 mkdir -p "$UPSTREAM/freedos/BASE__kernel/SOURCE/KERNEL"
 cp -- "$KERNEL_SRC" "$UPSTREAM/freedos/$KERNEL_REL"
 
+mkdir -p "$UPSTREAM/freedos/BASE__fdisk/SOURCE/FDISK"
+cp -- "$FDISK_SRC" "$UPSTREAM/freedos/$FDISK_REL"
+
 cat > "$UPSTREAM/README.txt" <<EOF
 Rufid release source package
 
@@ -163,6 +170,7 @@ SEVENZIP_JBINDING_ANDROID=$SEVENZIP_ANDROID_COMMIT
 FreeDOS source input archives copied from payloads/out/source-provenance/freedos/source-tree
 upstream/freedos/$FREECOM_REL sha256=$FREECOM_SHA256
 upstream/freedos/$KERNEL_REL sha256=$KERNEL_SHA256
+upstream/freedos/$FDISK_REL sha256=$FDISK_SHA256
 
 The files under upstream/ are unmodified copies of the pinned original
 repositories. Read payloads/payloads.lock for the authoritative pinned
