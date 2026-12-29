@@ -42,6 +42,15 @@ internal class MinimalUdfImage(
         return image
     }
 
+    fun withWimExtent(type: Int, longDescriptor: Boolean): ByteArray = build().also { image ->
+        val offset = partitionOffset(13)
+        if (longDescriptor) {
+            putLeShort(image, offset + 34, 1)
+            putLeInt(image, offset + 172, 16)
+        }
+        putLeInt(image, offset + 176, (type shl 30) or 3)
+    }
+
     private fun writeVolumeRecognitionSequence(image: ByteArray) {
         writeVrs(image, 16, "BEA01")
         writeVrs(image, 17, "NSR02")

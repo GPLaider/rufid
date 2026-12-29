@@ -100,21 +100,24 @@ internal class UdfReader(
         )
     }
 
-    private fun parseAllocationDescriptors(allocationType: Int, bytes: ByteArray, partition: UdfPartition): List<UdfFileExtent> =
-        when (allocationType) {
-            UDF_ALLOCATION_SHORT -> bytes.indices.indicesStep(8).mapNotNull { offset ->
-                val rawLength = bytes.readLeUInt(offset)
-                val length = rawLength and UDF_EXTENT_LENGTH_MASK
-                if (length == 0L) null else UdfFileExtent(partition.byteOffset(bytes.readLeUInt(offset + 4)), length)
-            }
-            UDF_ALLOCATION_LONG -> bytes.indices.indicesStep(16).mapNotNull { offset ->
-                val rawLength = bytes.readLeUInt(offset)
-                val length = rawLength and UDF_EXTENT_LENGTH_MASK
-                if (length == 0L) null else UdfFileExtent(partition.byteOffset(bytes.readLeUInt(offset + 4)), length)
-            }
-            UDF_ALLOCATION_EMBEDDED -> emptyList()
+    private fun parseAllocationDescriptors(allocationType: Int, bytes: ByteArray, partition: UdfPartition): List<UdfFileExtent> {
+        val descriptorSize = when (allocationType) {
+            UDF_ALLOCATION_SHORT -> 8
+            UDF_ALLOCATION_LONG -> 16
+            UDF_ALLOCATION_EMBEDDED -> return emptyList()
             else -> throw UnsupportedOperationException("Unsupported UDF allocation descriptor type: $allocationType")
         }
+        return bytes.indices.indicesStep(descriptorSize).mapNotNull { offset ->
+            val rawLength = bytes.readLeUInt(offset)
+            val length = rawLength and UDF_EXTENT_LENGTH_MASK
+            // ECMA-167 4/14.14: only type 0 points to recorded file data.
+            // Never copy a hole or a continuation descriptor into a recovery file.
+            if (validateFileExtents) {
+                require(rawLength == length) { "Unrecorded or chained UDF extents are not supported." }
+            }
+            if (length == 0L) null else UdfFileExtent(partition.byteOffset(bytes.readLeUInt(offset + 4)), length)
+        }
+    }
 
     private fun readDirectory(
         directory: UdfFileEntry,

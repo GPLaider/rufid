@@ -61,6 +61,20 @@ class IsoExtractionPlanTest {
         assertThrows(IllegalArgumentException::class.java) { files(4) }
     }
 
+    @Test
+    fun recoveryReaderOnlyCopiesRecordedUdfExtents() {
+        for (longDescriptor in listOf(false, true)) {
+            fun files(type: Int) = IsoImageReader.listFiles(
+                ByteArraySeekableByteSource(MinimalUdfImage(3).withWimExtent(type, longDescriptor)),
+                forWinPe = true,
+            )
+            assertEquals(3L, files(0).single { it.path == "sources/install.wim" }.size)
+            for (type in 1..3) {
+                assertThrows(IllegalArgumentException::class.java) { files(type) }
+            }
+        }
+    }
+
     private fun shortReads(image: ByteArray): SeekableByteSource = object : SeekableByteSource {
         val source = ByteArraySeekableByteSource(image)
         override val sizeBytes = source.sizeBytes
