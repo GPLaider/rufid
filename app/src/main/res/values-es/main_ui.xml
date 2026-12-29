@@ -87,7 +87,7 @@
     <string name="main_freedos_packaged_image">Imagen FreeDOS incluida, compilada desde el código fuente\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">La imagen de arranque FreeDOS no está incluida en este APK.</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">Selecciona RAW / DD o un método explícito para Windows. Los modos Windows rechazan contenido ISO no compatible y nunca pasan a la grabación RAW.</string>
+    <string name="main_image_pre_write_notice">Selecciona RAW / DD o un modo de Windows. Los modos de Windows requieren una ISO de instalación y nunca cambian automáticamente a RAW.</string>
     <string name="main_image_kind_raw">Imagen RAW</string>
     <string name="main_image_kind_iso">Imagen ISO</string>
     <string name="main_image_kind_dmg">Imagen DMG</string>
@@ -167,7 +167,8 @@
     <string name="main_title_writing_mode">Grabando %1$s</string>
     <string name="main_status_mode_requires_windows_iso">%1$s requiere una imagen ISO del instalador de Windows.</string>
     <string name="main_status_mode_structural_requires_windows_iso">Selecciona una imagen ISO del instalador de Windows antes de ejecutar la verificación estructural de %1$s.</string>
-    <string name="main_error_mode_requires_windows_iso_details">%1$s requiere una imagen ISO del instalador de Windows con bootmgr, archivos de arranque EFI e install.wim o install.esd.</string>
+    <string name="main_error_mode_requires_windows_iso_details">No se inició la escritura en la unidad USB. En esta ISO faltan archivos necesarios para instalar Windows.\n%1$s\nLas imágenes de recuperación de WinPE pueden omitir estos archivos.</string>
+    <string name="main_windows_install_image_choice">%1$s o %2$s</string>
     <string name="main_error_wim_bridge_missing">install.wim grande requiere el módulo wimlib incluido, pero este APK no contiene las dos bibliotecas nativas.</string>
     <string name="main_error_raw_mode_no_windows_backend">El modo RAW no usa el componente de Windows ISO.</string>
     <string name="main_error_raw_mode_no_windows_status">El modo RAW no usa el estado de finalización de Windows ISO.</string>

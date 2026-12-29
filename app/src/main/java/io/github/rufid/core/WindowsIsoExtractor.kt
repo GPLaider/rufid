@@ -57,7 +57,7 @@ class WindowsIsoFileSetExtractor(
         cancellationToken: CancellationToken = CancellationToken.None,
         onProgress: (Progress) -> Unit,
     ) {
-        val plan = IsoExtractionPlanner.plan(imageName, files.map { IsoFileEntry(it.path, it.size) })
+        val plan = IsoImageReader.plan(files, imageName)
         require(plan.support == IsoExtractionSupport.WindowsInstaller) {
             "ISO extraction is only enabled for Windows installer ISO images."
         }

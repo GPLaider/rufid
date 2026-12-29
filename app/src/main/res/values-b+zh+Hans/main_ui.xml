@@ -92,7 +92,7 @@
     <string name="main_freedos_packaged_image">内置的 FreeDOS 镜像（从源码构建）\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">此 APK 未内置 FreeDOS 启动镜像。</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">请选择 RAW / DD 或明确的 Windows 写入方式。Windows 模式会拒绝不支持的 ISO 内容，不会改用 RAW 写入。</string>
+    <string name="main_image_pre_write_notice">请选择 RAW / DD 或 Windows 模式。Windows 模式需要安装用的 ISO 映像，不会自动切换到 RAW 写入。</string>
     <string name="main_image_kind_raw">RAW 镜像</string>
     <string name="main_image_kind_iso">ISO 镜像</string>
     <string name="main_image_kind_dmg">DMG 镜像</string>
@@ -178,7 +178,8 @@
     <string name="main_title_writing_mode">正在写入 %1$s</string>
     <string name="main_status_mode_requires_windows_iso">%1$s 需要 Windows 安装 ISO。</string>
     <string name="main_status_mode_structural_requires_windows_iso">运行 %1$s 结构验证前，请先选择 Windows 安装 ISO。</string>
-    <string name="main_error_mode_requires_windows_iso_details">%1$s 需要包含 bootmgr、EFI 启动文件和 install.wim 或 install.esd 的 Windows 安装 ISO。</string>
+    <string name="main_error_mode_requires_windows_iso_details">尚未开始写入 USB 设备。在此 ISO 映像中找不到安装 Windows 所需的以下文件。\n%1$s\nWinPE 恢复映像可能不含这些文件。</string>
+    <string name="main_windows_install_image_choice">%1$s 或 %2$s</string>
     <string name="main_error_wim_bridge_missing">大型 install.wim 需要内置的 wimlib 桥接组件，但此 APK 未包含这两个原生库。</string>
     <string name="main_error_raw_mode_no_windows_backend">RAW 模式不使用 Windows ISO 处理组件。</string>
     <string name="main_error_raw_mode_no_windows_status">RAW 模式不使用 Windows ISO 完成状态。</string>

@@ -176,12 +176,15 @@ object PayloadCatalog {
             }
         }
 
+    private fun installedLibraries(context: Context): Set<String> =
+        context.applicationInfo.nativeLibraryDir?.takeIf { it.isNotBlank() }
+            ?.let { File(it).list() }?.toSet().orEmpty()
+
     private fun nativeLibraryDirContains(context: Context, fileName: String): Boolean =
-        File(context.applicationInfo.nativeLibraryDir).list()
-            ?.contains(fileName) == true
+        fileName in installedLibraries(context)
 
     private fun nativeLibraryDirContainsAll(context: Context, fileNames: Collection<String>): Boolean {
-        val packagedNames = File(context.applicationInfo.nativeLibraryDir).list()?.toSet().orEmpty()
+        val packagedNames = installedLibraries(context)
         return fileNames.all(packagedNames::contains)
     }
 

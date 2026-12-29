@@ -338,19 +338,32 @@ object NtfsNativeTools {
         return file
     }
 
+    /** Resolve both Windows helpers before claiming USB. Reuse them for this write only. */
+    internal fun prepareWindowsTools(
+        nativeLibraryDir: String?,
+        apkPath: String?,
+        extractDir: File,
+        preferredAbis: Array<String>,
+    ): (String) -> File {
+        val installed = nativeLibraryDir?.takeIf { it.isNotBlank() }?.let { File(it) }
+        val tools = listOf(MKNTFS_SO, STREAM_SO).associateWith { name ->
+            resolveFromContext(installed, apkPath, extractDir, name, preferredAbis)
+        }
+        return { name -> tools.getValue(name) }
+    }
+
     /**
      * Resolve from APK-installed nativeLibraryDir, or extract lib/<abi>/name from the APK
      * into [extractDir] when the platform leaves native libs unextracted.
      */
     fun resolveFromContext(
-        nativeLibraryDir: File,
+        nativeLibraryDir: File?,
         apkPath: String?,
         extractDir: File,
         name: String,
         preferredAbis: Array<String>,
     ): File {
-        val direct = File(nativeLibraryDir, name)
-        if (direct.isFile) {
+        if (nativeLibraryDir != null && File(nativeLibraryDir, name).isFile) {
             return resolve(nativeLibraryDir, name)
         }
         if (apkPath.isNullOrBlank()) {
