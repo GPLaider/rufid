@@ -73,6 +73,21 @@ If `shellcheck` is available:
 shellcheck -x -S warning scripts/*.sh scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
 ```
 
+## Partition layout tests
+
+CI runs a bounded Jazzer test on 10,000 valid partition plans in memory.
+It verifies that partition sizes and boundaries survive MBR and GPT encoding,
+including disks close to the 32-bit sector limit. It never opens a device.
+Jazzer runs in a separate test JVM and adds no runtime dependency to the app.
+
+```bash
+gradle --no-daemon -Prufid.includePayloads=false :app:fuzzPartitionLayouts
+```
+
+To repeat a run on the same toolchain, pass the seed printed in the log with
+`-Prufid.layoutSeed=20261229`, replacing the example value. Add a focused
+unit test for any reproducible discrepancy.
+
 ## Translation
 
 For interface translations, see [docs/TRANSLATING.md](docs/TRANSLATING.md). Contributors do not need a third-party tool.

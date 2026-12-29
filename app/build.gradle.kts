@@ -184,13 +184,14 @@ tasks.register<JavaExec>("fuzzPartitionLayouts") {
     description = "Check MBR and GPT layout arithmetic for 10,000 generated disk plans."
     val tests = tasks.named<Test>("testDebugUnitTest").get()
     classpath(layoutFuzzer, tests.classpath)
+    maxHeapSize = "512m"
     mainClass.set("com.code_intelligence.jazzer.Jazzer")
     args(
         "--target_class=io.github.rufid.partition.PartitionLayoutFuzzer",
         "--instrumentation_includes=io.github.rufid.partition.**",
         "-runs=10000",
-        "-seed=20261229",
     )
+    providers.gradleProperty("rufid.layoutSeed").orNull?.let { args("-seed=${it.toUInt()}") }
     workingDir = layout.buildDirectory.dir("layout-fuzz").get().asFile
     doFirst { workingDir.mkdirs() }
 }

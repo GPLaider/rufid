@@ -58,6 +58,12 @@ jobs:
             :libusboid-core:test :libusboid-android:testDebugUnitTest :libusboid-android:lintDebug \
             :app:testDebugUnitTest :app:lintDebug
 
+      - name: Test 10,000 generated MBR and GPT layouts
+        run: |
+          gradle --no-daemon \
+            --init-script "${RUNNER_TEMP}/maven-mirror.init.gradle" \
+            --project-prop=rufid.includePayloads=false :app:fuzzPartitionLayouts
+
   shellcheck:
     runs-on: ubuntu-24.04
     steps:

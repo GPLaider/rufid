@@ -1,17 +1,18 @@
 package io.github.rufid.partition;
 
+import static org.junit.Assert.assertEquals;
+
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-
 /** Round-trip valid, in-memory partition plans through the MBR and GPT encoders. */
 public final class PartitionLayoutFuzzer {
     private static final int SECTOR = 512;
     private static final long MIB = 1024L * 1024L;
+    private static final long MBR_LIMIT = 1L << 32;
 
     private PartitionLayoutFuzzer() {}
 
@@ -19,7 +20,9 @@ public final class PartitionLayoutFuzzer {
         boolean gpt = input.consumeBoolean();
         int count = input.consumeInt(1, gpt ? 128 : 4);
         // Leave room for the largest generated layout, including alignment and GPT metadata.
-        long sectors = input.consumeLong(32 * 1024 * MIB / SECTOR, 1L << 34);
+        long sectors = input.consumeBoolean()
+                ? MBR_LIMIT + input.consumeInt(-1, 1)
+                : input.consumeLong(32 * 1024 * MIB / SECTOR, 1L << 34);
         long capacity = sectors * SECTOR;
         List<MultiPartitionSpec> specs = new ArrayList<>();
         for (int i = 0; i < count; i++) {
@@ -38,7 +41,7 @@ public final class PartitionLayoutFuzzer {
 
         // The last volume fills the addressable space. GPT reserves a backup
         // header and 32 sectors of entries. MBR addresses at most 2^32 sectors.
-        long end = gpt ? sectors - 33 : Math.min(sectors, 1L << 32);
+        long end = gpt ? sectors - 33 : Math.min(sectors, MBR_LIMIT);
         long cursor = MIB / SECTOR;
         for (int i = 0; i < count; i++) {
             long length = i == count - 1
