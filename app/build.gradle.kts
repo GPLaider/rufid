@@ -160,8 +160,15 @@ kotlin {
     }
 }
 
+val layoutFuzzer by configurations.creating {
+    isCanBeConsumed = false
+}
+val jazzerVersion = "0.30.0"
+
 dependencies {
     implementation(project(":libusboid-android"))
+    testImplementation("com.code-intelligence:jazzer-api:$jazzerVersion")
+    layoutFuzzer("com.code-intelligence:jazzer:$jazzerVersion")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
@@ -170,6 +177,22 @@ dependencies {
     if (includePayloads.get() && sevenZipAar.isFile) {
         implementation(files(sevenZipAar))
     }
+}
+
+tasks.register<JavaExec>("fuzzPartitionLayouts") {
+    group = "verification"
+    description = "Check MBR and GPT layout arithmetic for 10,000 generated disk plans."
+    val tests = tasks.named<Test>("testDebugUnitTest").get()
+    classpath(layoutFuzzer, tests.classpath)
+    mainClass.set("com.code_intelligence.jazzer.Jazzer")
+    args(
+        "--target_class=io.github.rufid.partition.PartitionLayoutFuzzer",
+        "--instrumentation_includes=io.github.rufid.partition.**",
+        "-runs=10000",
+        "-seed=20261229",
+    )
+    workingDir = layout.buildDirectory.dir("layout-fuzz").get().asFile
+    doFirst { workingDir.mkdirs() }
 }
 
 tasks.register("verifyPayloadStage") {
