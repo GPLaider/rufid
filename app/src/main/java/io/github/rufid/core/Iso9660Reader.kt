@@ -74,7 +74,7 @@ class Iso9660Reader(
                 continue
             }
             val entry = DirectoryRecord.parse(bytes, offset)
-            val name = normalizeEntryName(entry.name)
+            val name = normalizeEntryName(entry)
             if (name.isNotBlank() && name != "." && name != "..") {
                 val path = if (prefix.isBlank()) name else "$prefix/$name"
                 if (entry.isDirectory) {
@@ -99,11 +99,15 @@ class Iso9660Reader(
         }
     }
 
-    private fun normalizeEntryName(name: String): String =
-        when (name) {
+    private fun normalizeEntryName(entry: DirectoryRecord): String =
+        when (val name = entry.name) {
             "\u0000" -> "."
             "\u0001" -> ".."
-            else -> name.substringBefore(';').lowercase()
+            else -> {
+                val identifier = name.substringBefore(';').lowercase()
+                // ISO 9660 can encode an empty file extension as a dot, e.g. BOOTMGR.;1.
+                if (entry.isDirectory) identifier else identifier.removeSuffix(".")
+            }
         }
 
     private data class DirectoryRecord(

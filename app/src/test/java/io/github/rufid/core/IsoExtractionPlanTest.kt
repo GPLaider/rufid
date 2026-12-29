@@ -7,6 +7,22 @@ import org.junit.Test
 
 class IsoExtractionPlanTest {
     @Test
+    fun recognizesIso9660BootManagerWithAnEmptyExtension() {
+        val iso = MinimalIso9660Image()
+            .file("BOOTMGR.", byteArrayOf(1)) // The directory record is BOOTMGR.;1.
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(2))
+            .file("SOURCES/INSTALL.WIM", byteArrayOf(3))
+            .build()
+        val source = ByteArraySeekableByteSource(iso)
+
+        assertEquals(
+            listOf("bootmgr", "efi/boot/bootx64.efi", "sources/install.wim"),
+            IsoImageReader.listFiles(source).map { it.path },
+        )
+        assertEquals(IsoExtractionSupport.WindowsInstaller, IsoImageReader.plan(source, "setup.iso").support)
+    }
+
+    @Test
     fun windowsInstallerIsoRequiresWimSplitWhenInstallWimExceedsFat32Limit() {
         val plan = IsoExtractionPlanner.plan(
             imageName = "Win11_English_x64.iso",
