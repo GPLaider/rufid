@@ -182,7 +182,9 @@ class WindowsBackendImageInstrumentationTest {
             writeManifest(manifestFile, manifest)
             emit("RUFID_HIL_PROVENANCE ${manifest.toString()}")
             outputFile.delete()
-            if (!expectedFailure) throw error
+            // Never count a failed assertion (including unexpected success) as
+            // the exception the fixture was designed to elicit.
+            if (!expectedFailure || error !is Exception) throw error
             assertFalse("Failed run must not be marked successful", manifest.getString("status") == "success")
         }
     }

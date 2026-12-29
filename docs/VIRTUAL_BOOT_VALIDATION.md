@@ -53,6 +53,11 @@ bash scripts/verify/check-virtual-boot.sh emulator-5554 /tmp/rufid-boot-qa
 ```
 
 Run the script once per emulator with its own serial number and destination.
+For each layout it first checks that an ISO with `sources/boot.wim` and no
+`sources/install.wim` or `sources/install.esd` is rejected before the writer
+reports any progress. It then writes the installer fixture and checks the
+EFI marker. The unit test in `UsbDeviceOpenerTest` separately checks that
+the app rejects the boot-only fixture before it claims the USB interface.
 It uses app-private scratch files, boots QEMU with a fresh copy of the firmware
 variables for each disk and keeps the manifests, disk images and logs on the host.
 The EFI marker is for this test only and is never packaged in the app.

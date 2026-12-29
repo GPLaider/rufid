@@ -31,22 +31,39 @@ cp tree/bootmgr wim/test.txt
 wimlib-imagex capture wim tree/sources/install.wim TEST --compress=none
 cp tree/sources/{install,boot}.wim
 xorriso -as mkisofs -iso-level 3 -J -R -V RUFID_QA -o synthetic.iso tree
-iso_hash="$(sha256sum synthetic.iso | cut -d ' ' -f1)"
+mkdir -p recovery/sources
+cp -R tree/bootmgr tree/EFI recovery/
+cp tree/sources/boot.wim recovery/sources/
+xorriso -as mkisofs -iso-level 3 -J -R -V RUFID_PE -o recovery.iso recovery
 
 pkg=io.github.rufid
 scratch="$(device shell run-as "$pkg" mktemp -d /data/user/0/$pkg/cache/boot.XXXXXXXX)"
 [[ "$scratch" =~ ^/data/user/0/io\.github\.rufid/cache/boot\.[[:alnum:]]{8}$ ]] || exit 1
 trap 'device shell run-as "$pkg" rm -rf "$scratch"' EXIT
-device shell -T run-as "$pkg" tee "$scratch/test.iso" < synthetic.iso >/dev/null
+for image in synthetic.iso recovery.iso; do
+  device shell -T run-as "$pkg" tee "$scratch/$image" < "$image" >/dev/null
+done
+
+run_writer() {
+  local mode=$1 image=$2 output=$3 expect_failure=$4 iso_hash
+  iso_hash="$(sha256sum "$image" | cut -d ' ' -f1)"
+  device shell am instrument -w -e class "$pkg.WindowsBackendImageInstrumentationTest" \
+    -e mode "$mode" -e iso "$scratch/$image" -e expectedIsoSha256 "$iso_hash" \
+    -e expectFailure "$expect_failure" \
+    -e outputDir "$scratch" -e sizeBytes 536870912 \
+    "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$output.log"
+  grep -F 'OK (1 test)' "$output.log" >/dev/null
+  device exec-out run-as "$pkg" cat "$scratch/rufid-$mode.manifest.json" > "$output.manifest.json"
+}
 
 for mode in fat32 ntfs-mbr ntfs-gpt; do
   prefix="rufid-$mode"
-  device shell am instrument -w -e class "$pkg.WindowsBackendImageInstrumentationTest" \
-    -e mode "$mode" -e iso "$scratch/test.iso" -e expectedIsoSha256 "$iso_hash" \
-    -e outputDir "$scratch" -e sizeBytes 536870912 \
-    "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$prefix.log"
-  grep -F 'OK (1 test)' "$prefix.log" >/dev/null
-  device exec-out run-as "$pkg" cat "$scratch/$prefix.manifest.json" > "$prefix.manifest.json"
+  run_writer "$mode" recovery.iso "recovery-$mode" true
+  jq -e '.status == "failed" and .physicalUsbOpened == false and .progress == [] and
+    .error == "java.lang.UnsupportedOperationException: A Windows installer ISO is required."' \
+    "recovery-$mode.manifest.json" >/dev/null
+  echo "Rejected a boot-only ISO before writing ($mode)"
+  run_writer "$mode" synthetic.iso "$prefix" false
   # Most of the test disk is empty. Keep the ADB transfer small and verify the
   # decompressed bytes against the digest produced on the emulator.
   device exec-out run-as "$pkg" gzip -1 -c "$scratch/$prefix.img" | gzip -dc > "$prefix.img"
