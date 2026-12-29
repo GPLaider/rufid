@@ -23,11 +23,21 @@ In a separate control run with the same boot program, removing only
 `EFI/RUFUS/NTFS_X64.EFI` from copies of the MBR and GPT images reproduced
 the missing-driver error in both layouts. Neither copy reached the marker.
 
-The loader and driver are unsigned. Secure Boot can block them. Prefer
-**WIN FAT32** when possible. These tests do not establish Windows Setup,
-physical USB or real PC firmware compatibility.
+### Secure Boot control
 
-### Repeat the test
+The same six images were also booted with QEMU's x64 Q35 machine, SMM and
+the Fedora OVMF Secure Boot profile with Microsoft certificates enrolled
+(`31-edk2-ovmf-2m-raw-x64-sb-enrolled.json`). Each run used a fresh copy of
+the profile's variable store. Firmware reported `Access Denied` for all six
+USB boot attempts. Neither the EFI marker nor the EfiFs driver ran.
+
+On NTFS, the first EFI program is the unsigned UEFI:NTFS loader. On FAT32,
+the first program in this test is the unsigned marker itself. This result
+does not predict whether a signed Windows bootloader will run from FAT32.
+Prefer **WIN FAT32** when possible. Windows Setup, physical USB drives and
+real PC firmware remain untested in these runs.
+
+### Repeat the marker test with Secure Boot off
 
 Use a disposable Android emulator with the payload-enabled debug and test APKs
 installed. The Linux host needs ADB, MinGW-w64 x86-64 GCC, wimlib-imagex, xorriso,
