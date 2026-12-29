@@ -48,11 +48,11 @@ object PayloadCatalog {
     val payloads: List<PayloadItem> = listOf(
         PayloadItem(
             id = "uefi-ntfs",
-            label = "UEFI:NTFS image",
+            label = "UEFI:NTFS image with EfiFs x64 NTFS driver",
             kind = PayloadKind.Asset,
             packagedPath = "payloads/uefi/uefi-ntfs.img",
-            upstream = "https://github.com/pbatard/uefi-ntfs",
-            license = "GPL-2.0",
+            upstream = "https://github.com/pbatard/uefi-ntfs, https://github.com/pbatard/EfiFs",
+            license = "UEFI:NTFS (GPL-2.0-or-later), EfiFs/GRUB (GPL-3.0-or-later), GNU-EFI (see notices)",
             buildScript = "scripts/payloads/build-uefi-ntfs.sh",
         ),
         PayloadItem(

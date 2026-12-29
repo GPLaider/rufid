@@ -161,7 +161,7 @@ class WindowsBackendImageInstrumentationTest {
                 .put("finishedAtMs", System.currentTimeMillis())
                 .put("outputSize", outputFile.length())
                 .put("outputSha256", outputHash)
-                .put("lastPhase", lastPhase?.name)
+                .put("lastPhase", lastPhase.name)
             writeManifest(manifestFile, manifest)
             emit("RUFID_HIL_PROVENANCE ${manifest.toString()}")
         } catch (cancelled: OperationCancelledException) {

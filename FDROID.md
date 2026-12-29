@@ -51,7 +51,7 @@ For payload review, Rufid uses the stricter policy in [FDROID_SOURCE_BUILD_POLIC
 Current F-Droid payload set:
 
 - FreeDOS minimal FAT16 image assembled from source-built FreeDOS kernel, FreeCOM, SYS, and boot sector artifacts.
-- UEFI:NTFS from pinned upstream source.
+- UEFI:NTFS and the read-only EfiFs x64 NTFS driver from pinned source.
 - wimlib Android native libraries from pinned upstream source plus the Rufid WIM JNI bridge.
 - NTFS-3G `mkntfs` + Rufid stream tool from pinned upstream tag `2026.7.7` (no FUSE; needs host `libgcrypt20-dev` / `libgpg-error-dev` only for `autogen`/`AM_PATH_LIBGCRYPT`).
 - 7-Zip-JBinding Android native libraries from pinned upstream source with RAR/unRAR native sources excluded.

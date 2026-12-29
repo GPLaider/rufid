@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Exercise the real Android writer on files, then boot them as QEMU USB disks.
+# Requires the payload-enabled debug and androidTest APKs on a disposable AVD.
+if [[ $# != 2 || ! "$1" =~ ^emulator-[0-9]+$ ]]; then
+  echo "Usage: $0 emulator-<port> <new-results-directory>" >&2
+  exit 2
+fi
+serial="$1"
+out="$2"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+code="$(realpath "${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE.fd}")"
+vars="$(realpath "${OVMF_VARS:-/usr/share/OVMF/OVMF_VARS.fd}")"
+[[ -r "$code" && -r "$vars" ]] || { echo "Set OVMF_CODE and OVMF_VARS." >&2; exit 1; }
+
+device() { adb -s "$serial" "$@"; }
+if [[ "$(device shell getprop ro.kernel.qemu)" != 1 ]]; then
+  echo "The selected device must be an Android emulator." >&2
+  exit 1
+fi
+
+mkdir -- "$out"
+cd "$out"
+mkdir -p tree/EFI/BOOT tree/sources wim
+x86_64-w64-mingw32-gcc -Os -ffreestanding -fno-stack-protector -mno-red-zone \
+  -shared -nostdlib -s -Wl,--no-insert-timestamp,--subsystem,10,-e,efi_main \
+  "$script_dir/efi-boot-marker.c" -o tree/EFI/BOOT/BOOTX64.EFI
+echo "Synthetic Rufid boot fixture" > tree/bootmgr
+cp tree/bootmgr wim/test.txt
+wimlib-imagex capture wim tree/sources/install.wim TEST --compress=none
+cp tree/sources/{install,boot}.wim
+xorriso -as mkisofs -iso-level 3 -J -R -V RUFID_QA -o synthetic.iso tree
+iso_hash="$(sha256sum synthetic.iso | cut -d ' ' -f1)"
+
+pkg=io.github.rufid
+scratch="$(device shell run-as "$pkg" mktemp -d /data/user/0/$pkg/cache/boot.XXXXXXXX)"
+[[ "$scratch" =~ ^/data/user/0/io\.github\.rufid/cache/boot\.[[:alnum:]]{8}$ ]] || exit 1
+trap 'device shell run-as "$pkg" rm -rf "$scratch"' EXIT
+device shell -T run-as "$pkg" tee "$scratch/test.iso" < synthetic.iso >/dev/null
+
+for mode in fat32 ntfs-mbr ntfs-gpt; do
+  prefix="rufid-$mode"
+  device shell am instrument -w -e class "$pkg.WindowsBackendImageInstrumentationTest" \
+    -e mode "$mode" -e iso "$scratch/test.iso" -e expectedIsoSha256 "$iso_hash" \
+    -e outputDir "$scratch" -e sizeBytes 536870912 \
+    "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$prefix.log"
+  grep -F 'OK (1 test)' "$prefix.log" >/dev/null
+  device exec-out run-as "$pkg" cat "$scratch/$prefix.manifest.json" > "$prefix.manifest.json"
+  # Most of the test disk is empty. Keep the ADB transfer small and verify the
+  # decompressed bytes against the digest produced on the emulator.
+  device exec-out run-as "$pkg" gzip -1 -c "$scratch/$prefix.img" | gzip -dc > "$prefix.img"
+  expected="$(jq -er 'select(.status == "success") | .outputSha256' "$prefix.manifest.json")"
+  if [[ "$(sha256sum "$prefix.img" | cut -d ' ' -f1)" != "$expected" ]]; then
+    echo "Image checksum mismatch for $mode after transfer." >&2
+    exit 1
+  fi
+  device shell run-as "$pkg" rm "$scratch/$prefix.img"
+
+  cp "$vars" "$prefix.vars"
+  rc=0
+  timeout -k 2s 60s qemu-system-x86_64 -machine q35,accel=tcg -m 512 -smp 2 \
+    -drive if=pflash,unit=0,format=raw,file="$code",readonly=on \
+    -drive if=pflash,unit=1,format=raw,file="$prefix.vars" \
+    -device qemu-xhci -drive if=none,id=testusb,format=raw,snapshot=on,file="$prefix.img" \
+    -device usb-storage,drive=testusb,bootindex=1 -nic none -display none -monitor none \
+    -serial "file:$prefix.serial" -no-reboot -debugcon "file:$prefix.marker" \
+    -device isa-debug-exit,iobase=0xf4,iosize=4 || rc=$?
+  # isa-debug-exit returns (42 << 1) | 1 when the marker runs.
+  if [[ "$rc" != 85 ]] || ! grep -Fx 'RUFID-EFI-OK' "$prefix.marker" >/dev/null; then
+    echo "Boot failed for $mode (exit $rc). See $prefix.serial and $prefix.marker." >&2
+    exit 1
+  fi
+  if [[ "$mode" == ntfs-* ]]; then
+    grep -Fi 'EfiFs ntfs driver' "$prefix.serial" >/dev/null || {
+      echo "The firmware did not report loading the EfiFs NTFS driver." >&2
+      exit 1
+    }
+  fi
+  echo "Booted $mode ($expected)"
+done

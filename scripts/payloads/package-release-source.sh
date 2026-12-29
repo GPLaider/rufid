@@ -62,22 +62,29 @@ ROOT_CHECKSUM="${ROOT_ARCHIVE}.sha256"
 S="$PAYLOAD_ROOT/sources"
 UEFI="$S/uefi-ntfs"
 GNU_EFI="$UEFI/gnu-efi"
+EFIFS="$S/efifs"
 WIMLIB="$S/wimlib"
 NTFS3G="$S/ntfs-3g"
 SEVENZIP_ANDROID="$S/7-Zip-JBinding-4Android"
 FREEDOS_TREE="$PAYLOAD_ROOT/out/source-provenance/freedos/source-tree"
 
 verify_source uefi-ntfs "$UEFI" "$UEFI_NTFS_REF"
+verify_source efifs "$EFIFS" "$EFIFS_REF"
 verify_source wimlib "$WIMLIB" "$WIMLIB_REF"
 verify_source ntfs-3g "$NTFS3G" "$NTFS3G_REF"
 verify_source 7-Zip-JBinding-4Android "$SEVENZIP_ANDROID" "$SEVENZIP_JBINDING_ANDROID_REF"
 
-gitlink="$(git -C "$UEFI" ls-tree HEAD gnu-efi)"
-read -r gitlink_mode gitlink_type gitlink_commit gitlink_path <<<"$gitlink"
-if [[ "$gitlink_mode" != "160000" || "$gitlink_type" != "commit" || "$gitlink_path" != "gnu-efi" ]]; then
-  fail "Unexpected gnu-efi gitlink in uefi-ntfs: $gitlink"
-fi
-verify_source gnu-efi "$GNU_EFI" "$gitlink_commit"
+verify_gitlink() {
+  local parent="$1" path="$2" entry mode type commit
+  entry="$(git -C "$parent" ls-tree HEAD -- "$path")"
+  read -r mode type commit _ <<<"$entry"
+  [[ "$mode $type" == "160000 commit" ]] || fail "Missing gitlink: $parent/$path"
+  verify_source "$path" "$parent/$path" "$commit"
+}
+
+verify_gitlink "$UEFI" gnu-efi
+verify_gitlink "$EFIFS" gnu-efi
+verify_gitlink "$EFIFS" grub
 
 UEFI_COMMIT="$(git -C "$UEFI" rev-parse HEAD)"
 GNU_EFI_COMMIT="$(git -C "$GNU_EFI" rev-parse HEAD)"
@@ -105,8 +112,15 @@ git -C "$UEFI" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/uefi-ntfs"
 mkdir -p "$UPSTREAM/uefi-ntfs/gnu-efi"
 git -C "$GNU_EFI" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/uefi-ntfs/gnu-efi"
 
+mkdir -p "$UPSTREAM/efifs"
+git -C "$EFIFS" archive --format=tar HEAD -- . ':(exclude)tests' | tar -xf - -C "$UPSTREAM/efifs"
+mkdir -p "$UPSTREAM/efifs/gnu-efi" "$UPSTREAM/efifs/grub"
+git -C "$EFIFS/gnu-efi" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/efifs/gnu-efi"
+git -C "$EFIFS/grub" archive --format=tar HEAD -- . ':(exclude)tests' | tar -xf - -C "$UPSTREAM/efifs/grub"
+
 mkdir -p "$UPSTREAM/wimlib"
-git -C "$WIMLIB" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/wimlib"
+git -C "$WIMLIB" archive --format=tar HEAD -- . ':(exclude)tools/libFuzzer/xml_windows/corpus/dll' \
+  | tar -xf - -C "$UPSTREAM/wimlib"
 
 mkdir -p "$UPSTREAM/ntfs-3g"
 git -C "$NTFS3G" archive --format=tar HEAD | tar -xf - -C "$UPSTREAM/ntfs-3g"
@@ -115,6 +129,8 @@ mkdir -p "$UPSTREAM/7-Zip-JBinding-4Android"
 git -C "$SEVENZIP_ANDROID" archive --format=tar HEAD -- . \
   ':(exclude)gradle/wrapper/gradle-wrapper.jar' \
   ':(exclude)sevenzipjbinding/src/androidTest' \
+  ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/CPP/ANDROID/Lzham/obj' \
+  ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/Utils/CPUTest/PipeLen/MemLat' \
   ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/check/test' \
   ':(exclude)sevenzipjbinding/src/main/cpp/p7zip/contrib/gzip-like_CLI_wrapper_for_7z/check/files.tar' \
   ':(exclude)sevenzipjbinding/src/main/cpp/test/JavaTests/lib' \
@@ -137,6 +153,9 @@ changes in the staging scripts or the source trees they use.
 Upstream source commits recorded in this package
 UEFI_NTFS=$UEFI_COMMIT
 GNU_EFI=$GNU_EFI_COMMIT (gitlink from uefi-ntfs)
+EFIFS=$EFIFS_REF
+EFIFS_GNU_EFI=$(git -C "$EFIFS" rev-parse HEAD:gnu-efi)
+EFIFS_GRUB=$(git -C "$EFIFS" rev-parse HEAD:grub)
 WIMLIB=$WIMLIB_COMMIT
 NTFS3G=$NTFS3G_COMMIT
 SEVENZIP_JBINDING_ANDROID=$SEVENZIP_ANDROID_COMMIT
@@ -149,11 +168,17 @@ The files under upstream/ are unmodified copies of the pinned original
 repositories. Read payloads/payloads.lock for the authoritative pinned
 repositories and commit references.
 
-The 7-Zip-JBinding-4Android reference tree omits selected non-runtime subsets.
-Unmodified upstream files remain in place for the other inputs. The omitted
-paths are
+The EfiFs and GRUB trees omit tests/ (including filesystem test images). The two
+patches in its root are applied to its GRUB and GNU-EFI submodules by
+scripts/payloads/build-uefi-ntfs.sh before compiling the x64 NTFS driver.
+
+The wimlib tree omits the binary test fixture tools/libFuzzer/xml_windows/corpus/dll.
+
+The 7-Zip-JBinding-4Android reference tree omits the following non-runtime paths.
 gradle/wrapper/gradle-wrapper.jar
 sevenzipjbinding/src/androidTest
+sevenzipjbinding/src/main/cpp/p7zip/CPP/ANDROID/Lzham/obj (old Android objects and dependency files)
+sevenzipjbinding/src/main/cpp/p7zip/Utils/CPUTest/PipeLen/MemLat (compiled CPU test)
 sevenzipjbinding/src/main/cpp/p7zip/check/test (upstream test binary and data files)
 sevenzipjbinding/src/main/cpp/p7zip/contrib/gzip-like_CLI_wrapper_for_7z/check/files.tar (upstream test archive)
 sevenzipjbinding/src/main/cpp/test/JavaTests/lib (prebuilt jars used only by legacy native tests)

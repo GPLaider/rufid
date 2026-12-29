@@ -168,7 +168,7 @@
     <string name="main_write_confirm_ntfs_mbr">Windows 파일을 분할하지 않고 NTFS 데이터 볼륨에 저장합니다. MBR UEFI:NTFS 도우미가 함께 들어갑니다.</string>
     <string name="main_write_confirm_ntfs_gpt">Windows 파일을 분할하지 않고 NTFS 데이터 볼륨에 저장합니다. GPT UEFI:NTFS 도우미가 함께 들어갑니다.</string>
     <string name="main_write_confirm_large_lba_warning">2³² 섹터를 넘으면 Rufid는 쓰기가 이전 섹터로 우회됐는지 검사합니다. 주소를 구분할 수 없으면 일부만 기록한 채 멈출 수 있습니다. 우회된 쓰기는 감지되기 전에 데이터를 손상시킬 수 있습니다.</string>
-    <string name="main_secure_boot_not_verified_pc">Secure Boot 호환성은 실제 PC에서 확인하지 않았습니다.</string>
+    <string name="main_write_confirm_ntfs_boot_warning">x64 UEFI:NTFS 도우미와 드라이버에 서명이 없어 Secure Boot가 부팅을 차단할 수 있습니다. UEFI PC에서는 가능하면 WIN FAT32를 선택하세요.</string>
     <string name="main_write_confirm_experimental_direct">실험적 기능입니다. 여분의 드라이브에만 사용하세요. USB 요청은 출력 최대 4 MiB, 입력 최대 2 MiB입니다. 8 MiB 쓰기마다 동기화하고 검사합니다. 드라이브에 문제가 생기면 최대 8 MiB가 확인되지 않을 수 있습니다. 두 번째 전체 검사는 명령마다 최대 24 MiB를 읽습니다. 읽기 검사로는 쓰기 지원을 증명할 수 없습니다. Direct는 로컬 파일에서 최대 16 MiB를 더 읽고 USB 섹터를 하나 더 검사할 수 있습니다. 실제 용량을 보장하지 않습니다.</string>
     <string name="main_write_confirm_experimental_large_writes">실험적 8 MiB 쓰기입니다. 여분의 드라이브에만 사용하세요. 배치마다 동기화하고 비교한 뒤 전체 이미지를 다시 검사합니다. 한 번에 최대 8 MiB가 검증을 기다립니다. 실패하면 드라이브가 손상될 수 있습니다. 읽기 검사로는 쓰기 지원을 증명할 수 없습니다.</string>
     <string name="main_write_confirm_experimental_extended">실험적 기능입니다. 여분의 드라이브를 사용하세요. 2 MiB 쓰기마다 동기화하고 비교합니다. 두 번째 전체 검사에서는 큰 RAW 이미지마다 READ 한 번에 최대 8 MiB를 읽습니다. 호환되지 않는 드라이브는 연결이 끊기거나 일부만 기록된 채 남을 수 있습니다.</string>

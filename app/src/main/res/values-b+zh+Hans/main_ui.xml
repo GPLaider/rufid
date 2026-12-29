@@ -168,7 +168,7 @@
     <string name="main_write_confirm_ntfs_mbr">Windows 文件保持不拆分，存放在带 MBR UEFI:NTFS 辅助程序的 NTFS 数据卷中。</string>
     <string name="main_write_confirm_ntfs_gpt">Windows 文件保持不拆分，存放在带 GPT UEFI:NTFS 辅助程序的 NTFS 数据卷中。</string>
     <string name="main_write_confirm_large_lba_warning">超过 2³² 个扇区后，Rufid 会检查是否有写入被重定向到较早的扇区。如果地址无法区分，可能会在镜像只写入一部分时停止。被重定向的写入可能在检测到之前就已破坏数据。</string>
-    <string name="main_secure_boot_not_verified_pc">尚未在物理 PC 上验证 Secure Boot 兼容性。</string>
+    <string name="main_write_confirm_ntfs_boot_warning">x64 UEFI:NTFS 辅助程序和驱动程序均未签名。Secure Boot 可能会阻止启动。在 UEFI 电脑上，请尽量选择 WIN FAT32。</string>
     <string name="main_write_confirm_experimental_direct">实验性功能。请仅使用备用驱动器。USB 请求最大为输出 4 MiB、输入 2 MiB。每次 8 MiB 写入都会同步并校验。驱动器故障时，最多 8 MiB 数据可能无法确认。第二次完整校验每条命令最多读取 24 MiB。读取测试无法证明支持写入。Direct 可能会额外从本地文件读取最多 16 MiB，并额外检查一个 USB 扇区。这不能保证真实容量。</string>
     <string name="main_write_confirm_experimental_large_writes">实验性 8 MiB 写入。请仅使用备用驱动器。每批数据都会同步并比对，之后会再次检查整个镜像。最多写入 8 MiB 后再验证。写入失败可能损坏驱动器。读取测试无法证明支持写入。</string>
     <string name="main_write_confirm_experimental_extended">实验性功能。请使用备用驱动器。每次 2 MiB 写入都会同步并比对。对于大型 RAW 镜像，第二遍完整校验每次读取最多使用 8 MiB。不兼容的驱动器可能会断开连接，或留下部分写入的数据。</string>

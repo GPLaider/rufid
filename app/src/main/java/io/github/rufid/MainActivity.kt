@@ -1951,7 +1951,7 @@ class MainActivity : Activity() {
             if (mode == IsoWriteMode.WindowsNtfsMbr || mode == IsoWriteMode.WindowsNtfsGpt) {
                 appendLine()
                 appendLine()
-                append(getString(R.string.main_secure_boot_not_verified_pc))
+                append(getString(R.string.main_write_confirm_ntfs_boot_warning))
             }
         }
 

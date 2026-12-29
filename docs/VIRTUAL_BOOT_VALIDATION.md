@@ -1,6 +1,53 @@
 # Virtual Windows boot validation
 
-## Current 1.1.1 validation
+## Source-built NTFS driver validation, 2026-12-29
+
+These results apply to the source revision that adds EfiFs, after the 1.1.1 release.
+The tests used Android 12 (API 31) and 16 (API 36) x86-64 AVDs, the production
+Windows writer, 512 MiB file-backed disks, QEMU 11.1.4 with TCG, and x64
+OVMF with Secure Boot disabled.
+
+| Android | WIN FAT32 | NTFS MBR | NTFS GPT |
+| --- | --- | --- | --- |
+| 12 | EFI marker ran | EfiFs loaded and marker ran | EfiFs loaded and marker ran |
+| 16 | EFI marker ran | EfiFs loaded and marker ran | EfiFs loaded and marker ran |
+
+The synthetic ISO has a small WIM and an x64 EFI test program. Its ISO 9660
+boot manager name is `BOOTMGR.;1`. The app now treats the empty extension as
+part of the ISO encoding. The host compared the SHA-256 of each transferred
+disk with the digest recorded on Android, then attached the disk as USB mass
+storage. Each success required both the marker text and the expected QEMU exit
+code. For NTFS, the serial logs also identified EfiFs 1.13 and the WININSTALL volume.
+
+In a separate control run with the same boot program, removing only
+`EFI/RUFUS/NTFS_X64.EFI` from copies of the MBR and GPT images reproduced
+the missing-driver error in both layouts. Neither copy reached the marker.
+
+The loader and driver are unsigned. Secure Boot can block them. Prefer
+**WIN FAT32** when possible. These tests do not establish Windows Setup,
+physical USB or real PC firmware compatibility.
+
+### Repeat the test
+
+Use a disposable Android emulator with the payload-enabled debug and test APKs
+installed. The Linux host needs ADB, MinGW-w64 x86-64 GCC, wimlib-imagex, xorriso,
+jq, gzip, QEMU and OVMF. Set `OVMF_CODE` and `OVMF_VARS` to matching firmware
+files if they are outside `/usr/share/OVMF/`. Use a fresh output directory
+and allow at least 1.6 GiB per emulator for disk images and test logs.
+
+```bash
+gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s emulator-5554 install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+bash scripts/verify/check-virtual-boot.sh emulator-5554 /tmp/rufid-boot-qa
+```
+
+Run the script once per emulator with its own serial number and destination.
+It uses app-private scratch files, boots QEMU with a fresh copy of the firmware
+variables for each disk and keeps the manifests, disk images and logs on the host.
+The EFI marker is for this test only and is never packaged in the app.
+
+## Historical 1.1.1 validation
 
 Rufid 1.1.1 includes a UEFI:NTFS helper without `\efi\rufus\ntfs_x64.efi`. On ARM64 emulators running Android 12 and 16, Rufid’s Windows writer created six disk image files. QEMU 11.1.3 presented each image as USB mass storage to an x86-64 virtual machine running EDK II firmware with Secure Boot off. The input was a synthetic ISO with Memtest86+ 9.20 at `EFI/BOOT/bootx64.efi`.
 

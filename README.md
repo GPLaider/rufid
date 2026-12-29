@@ -36,7 +36,7 @@ Captured from a Samsung Z Flip test device in dark mode.
   - Raw ISO/IMG and `.img.gz` writes use [libusboid](vendor/libusboid/) to read back each batch. A second pass against the source is on by default and required for extended modes.
   - `READ CHECK` compares reads without writing to the drive. Start with Adaptive. Peak and Direct are experimental on Android 9 and later. A successful read check cannot establish write compatibility.
   - Windows installer ISO extraction to FAT32 (with source-built wimlib `install.wim` splitting) or NTFS MBR/GPT with UEFI:NTFS, plus optional `autounattend.xml` Setup customizations (hardware requirement bypass, online MS account bypass, auto-BitLocker disable, privacy prompt skip).
-  - Choose **WIN FAT32** for UEFI PCs. NTFS MBR and GPT can fail to boot because the bundled UEFI:NTFS helper lacks `\efi\rufus\ntfs_x64.efi`.
+  - Choose **WIN FAT32** for UEFI PCs when possible. Rufid 1.1.1 lacks the x64 NTFS boot driver. Builds from this revision include the driver, but Secure Boot may block the unsigned helper. See [virtual boot tests](docs/VIRTUAL_BOOT_VALIDATION.md).
   - Direct URL-to-USB streaming with optional SHA-256 checking. When a SHA-256 value is supplied, Rufid compares the downloaded bytes only after writing them to the USB drive; a mismatch is reported after the write and does not undo or roll back written data. The official ISO picker uses direct download links and SHA-256 lookup only for Ubuntu Desktop and Linux Mint Cinnamon. Other entries open the publisher's page in the browser, and the page itself is not sent to the USB drive. Direct URL streaming rejects partial HTTP responses, HTML MIME types, and common HTML document prefixes.
   - Packaged source-built FreeDOS write mode and raw/gzip (`.img` / `.img.gz`) backup of the entire USB drive. Rufid can also export a supported ISO 9660 volume that starts at offset zero of the drive to an `.iso` file through the Android picker. This read-only export copies only the declared volume length, so trailing data, padding, and later partitions are excluded. It cannot convert ordinary USB files into an ISO, and complex hybrid layouts may be rejected. The exported file may differ from the original or fail to boot; choose `.img` or `.img.gz` to back up the entire USB drive. Incomplete reads stop the export, and cancelling or interrupting a save can leave an empty or partial file.
   - WIM and NTFS native libraries are aligned for Android 16 KiB memory pages. EFI timestamps are reproducible, and the UEFI:NTFS helper is built from source and unsigned. Secure Boot compatibility is not verified.
@@ -80,7 +80,7 @@ Release and F-Droid builds package the staged payload set by default.
 Current staged payload set:
 
 - FreeDOS FAT16 image and archive assembled from source-built FreeDOS kernel, FreeCOM, SYS, and boot sector artifacts. The official FreeDOS 1.4 LiteUSB archive is used only as the verified package/source input.
-- UEFI:NTFS from pinned upstream source.
+- UEFI:NTFS and the read-only EfiFs x64 NTFS driver from pinned source.
 - wimlib Android native libraries and the Rufid WIM JNI bridge for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
 - 7-Zip-JBinding Android native libraries for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, with RAR/unRAR native sources excluded.
 

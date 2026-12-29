@@ -77,3 +77,30 @@ jobs:
 
       - name: Lint payload and F-Droid scripts
         run: shellcheck -x -S warning scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
+
+  uefi-ntfs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install EFI build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dosfstools gcc-mingw-w64-x86-64-win32 mtools
+
+      - name: Check the x64 NTFS helper and reproducibility
+        run: |
+          image=payloads/out/assets/payloads/uefi/uefi-ntfs.img
+          bash scripts/payloads/build-uefi-ntfs.sh
+          cp "$image" "$RUNNER_TEMP/first.img"
+          TMPDIR="$RUNNER_TEMP" bash scripts/payloads/build-uefi-ntfs.sh
+          cmp "$RUNNER_TEMP/first.img" "$image"
+
+          # Reproduce the missing driver in 1.1.1 without changing the staged image.
+          mdel -i "$RUNNER_TEMP/first.img" ::/EFI/RUFUS/NTFS_X64.EFI
+          if bash scripts/verify/check-uefi-ntfs.sh "$RUNNER_TEMP/first.img"; then
+            echo "The helper check accepted an image with no driver." >&2
+            exit 1
+          fi
