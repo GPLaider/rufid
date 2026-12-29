@@ -69,8 +69,20 @@ Payload packaging is enabled by default. Use `-Prufid.includePayloads=false` onl
 
 Staged payload builds write authoritative `.sha256` sidecars beside each output.
 
-- `uefi-ntfs.img` source-built reference: `941943fc6cc686ab8ca7fe129004146a68cc943d8b34644de0d8f5ec8f8514c3`. This is the reproducible output of the pinned source build (`SOURCE_DATE_EPOCH=315532800`, `make -B`, Ubuntu 24.04 CI-equivalent MinGW toolchain, no optional driver). It contains an unsigned `boot.efi`, so it is not accepted as a signed Secure Boot payload.
-- `uefi-ntfs.img` historical signed reference: `72683fa1250eeea772d3399277b434d4e55ba8dd0dc926e52d817e701fc2eb9e`. This is the legacy signed X64 helper hash pinned by `UefiNtfsSecureBootVerifier`; it is not produced by the source build script.
+The current 16 MiB `uefi-ntfs.img` contains the unsigned x64 UEFI:NTFS loader and EfiFs NTFS driver. Repeat builds on Ubuntu 24.04 with MinGW-w64 GCC 13 and `SOURCE_DATE_EPOCH=315532800` produced the following SHA-256 values.
+
+| MinGW thread model | Helper image SHA-256 |
+| --- | --- |
+| Win32 | `a8d7a37226a6b45a8c36f4e8a0c51bc9d832c7c5770c05071385e8132eda4e37` |
+| POSIX | `756240016b0e07325a9165a372f7755dee90bdf5b8525240a8f5d4ffa76c3166` |
+
+Earlier helpers had different contents.
+
+- The unsigned 1.1.1 helper lacked the NTFS driver. Its SHA-256 was `941943fc6cc686ab8ca7fe129004146a68cc943d8b34644de0d8f5ec8f8514c3`.
+- The legacy signed x64 helper pinned by `UefiNtfsSecureBootVerifier` had SHA-256 `72683fa1250eeea772d3399277b434d4e55ba8dd0dc926e52d817e701fc2eb9e`.
+
+### FreeDOS
+
 - `freedos.img` and `freedos.7z`: use the generated `freedos.img.sha256` and `freedos.7z.sha256` sidecars beside the staged files. Previously listed hardcoded values are historical.
 - `libwimutils.so`, `librufidwim.so`, and `lib7-Zip-JBinding.so`: generated per ABI by their build scripts; use the `.sha256` sidecar written beside each staged library. Previously listed hardcoded 7-Zip-JBinding values are historical.
 
