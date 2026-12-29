@@ -1,7 +1,5 @@
 package io.github.rufid.partition;
 
-import static org.junit.Assert.assertEquals;
-
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -15,6 +13,13 @@ public final class PartitionLayoutFuzzer {
     private static final long MBR_LIMIT = 1L << 32;
 
     private PartitionLayoutFuzzer() {}
+
+    // Keep this target runnable with just the planner, Kotlin runtime and Jazzer.
+    private static void assertEquals(long expected, long actual) {
+        if (expected != actual) {
+            throw new AssertionError("Expected " + expected + ", got " + actual);
+        }
+    }
 
     public static void fuzzerTestOneInput(FuzzedDataProvider input) {
         boolean gpt = input.consumeBoolean();

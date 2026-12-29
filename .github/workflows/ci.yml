@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -64,6 +67,17 @@ jobs:
             --init-script "${RUNNER_TEMP}/maven-mirror.init.gradle" \
             --project-prop=rufid.includePayloads=false :app:fuzzPartitionLayouts
 
+      - name: Verify the standalone ClusterFuzzLite target when its inputs change
+        run: |
+          if git rev-parse --verify --quiet HEAD^ >/dev/null && \
+             git diff --quiet HEAD^ HEAD -- .clusterfuzzlite/ .github/workflows/ci.yml build.gradle.kts \
+               app/src/main/java/io/github/rufid/{core,format,partition}/ \
+               app/src/test/java/io/github/rufid/partition/PartitionLayoutFuzzer.java; then
+            echo "The standalone build inputs are unchanged."
+            exit 0
+          fi
+          bash .clusterfuzzlite/check.sh
+
   shellcheck:
     runs-on: ubuntu-24.04
     steps:
@@ -74,7 +88,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
 
       - name: Lint payload and F-Droid scripts
-        run: shellcheck -x -S warning scripts/*.sh scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
+        run: shellcheck -x -S warning .clusterfuzzlite/*.sh scripts/*.sh scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
 
   uefi-ntfs:
     runs-on: ubuntu-24.04
