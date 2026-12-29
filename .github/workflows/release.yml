@@ -48,13 +48,16 @@ jobs:
             autoconf automake bc bison clang cmake cpio curl dosfstools file flex \
             g++ gcc git libgcrypt20-dev libgpg-error-dev libtool libtool-bin lld llvm \
             make mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config \
-            python3 rsync unzip wget zip
+            python3 qemu-system-x86 rsync seabios unzip wget zip
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "cmake;3.22.1" "ndk;${NDK_VERSION}"
 
       - name: Build source payloads
         run: |
           export ANDROID_NDK_HOME="${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}"
           bash scripts/fdroid/stage-source-payloads.sh
+
+      - name: Boot the packaged FreeDOS image as a USB disk
+        run: python3 scripts/verify/check-freedos-boot.py payloads/out/assets/payloads/dos/freedos.img
 
       - name: Package release source
         run: |
