@@ -3,14 +3,12 @@ package io.github.rufid.partition
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.rufid.core.SeekableBlockDevice
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.RandomAccessFile
 import java.security.MessageDigest
 
 @RunWith(AndroidJUnit4::class)
@@ -123,21 +121,6 @@ class UefiNtfsHelperIntegrationTest {
 
     private fun sha256(payload: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
-
-    private class FileBlockDevice(file: java.io.File, override val sizeBytes: Long) : SeekableBlockDevice {
-        override val blockSize: Int = 512
-        private val file = RandomAccessFile(file, "rw").also { it.setLength(sizeBytes) }
-
-        override fun seek(byteOffset: Long) = file.seek(byteOffset)
-
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int = file.read(buffer, offset, length)
-
-        override fun write(buffer: ByteArray, offset: Int, length: Int) = file.write(buffer, offset, length)
-
-        override fun flush() = file.fd.sync()
-
-        override fun close() = file.close()
-    }
 
     private companion object {
         const val HELPER_ASSET = "payloads/uefi/uefi-ntfs.img"

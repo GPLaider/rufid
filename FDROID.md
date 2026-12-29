@@ -50,7 +50,7 @@ For payload review, Rufid uses the stricter policy in [FDROID_SOURCE_BUILD_POLIC
 
 The following payloads apply to the current source tree. Check the tagged source for each F-Droid build. The read-only EfiFs driver was added after 1.1.1.
 
-- FreeDOS minimal FAT16 image assembled from source-built FreeDOS kernel, FreeCOM, SYS, and boot sector artifacts.
+- FreeDOS BIOS disk with a Free FDISK MBR, a FAT16 boot sector, the kernel, FreeCOM and SYS, all built from source.
 - UEFI:NTFS and the read-only EfiFs x64 NTFS driver from pinned source.
 - wimlib Android native libraries from pinned upstream source plus the Rufid WIM JNI bridge.
 - NTFS-3G `mkntfs` + Rufid stream tool from pinned upstream tag `2026.7.7` (no FUSE; needs host `libgcrypt20-dev` / `libgpg-error-dev` only for `autogen`/`AM_PATH_LIBGCRYPT`).
@@ -58,7 +58,7 @@ The following payloads apply to the current source tree. Check the tagged source
 
 Payload binaries are generated under `payloads/out/` and then packaged by Gradle. They are not committed to the source repository and are not extracted from any opaque APK.
 
-The FreeDOS source audit extracts package ZIPs from the release image, verifies that every package ZIP contains corresponding `SOURCE/` entries, and writes `payloads/out/source-provenance/freedos/FREEDOS_SOURCE_AUDIT.txt` plus `packages-source-manifest.tsv`. The current audit checks `65` package ZIPs, all with `SOURCE/` entries, including `62` nested `SOURCES.ZIP` archives. The strict builder expands those nested source archives, uses pinned OpenWatcom v2 tooling, builds the kernel, FreeCOM, SYS, and boot sector, then assembles `payloads/out/assets/payloads/dos/freedos.img` from those source-built artifacts.
+The FreeDOS source audit extracts package ZIPs from the release image, verifies that every package ZIP contains corresponding `SOURCE/` entries, and writes `payloads/out/source-provenance/freedos/FREEDOS_SOURCE_AUDIT.txt` plus `packages-source-manifest.tsv`. The current audit checks `65` package ZIPs, all with `SOURCE/` entries, including `62` nested `SOURCES.ZIP` archives. The strict builder expands those nested source archives, uses pinned OpenWatcom v2 tools and NASM to build the kernel, FreeCOM, SYS, FAT boot sector and Free FDISK MBR, then assembles `payloads/out/assets/payloads/dos/freedos.img` from those source-built artifacts.
 
 See [PAYLOAD_SUPPLY_CHAIN.md](PAYLOAD_SUPPLY_CHAIN.md), [payloads/README.md](payloads/README.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

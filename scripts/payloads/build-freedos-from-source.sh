@@ -13,6 +13,7 @@ need mdir
 need python3
 need make
 need mkfs.fat
+need fsck.fat
 need git
 
 zip_file="$PAYLOAD_ROOT/downloads/FD14-LiteUSB.zip"
@@ -26,6 +27,22 @@ if [[ ! -f "$zip_file" ]]; then
   curl -L --fail --output "$zip_file" "$FREEDOS_LITEUSB_URL"
 fi
 verify_sha256 "$zip_file" "$FREEDOS_LITEUSB_SHA256"
+
+# OpenWatcom expands __DATE__ and __TIME__ using the host clock. Use the
+# timestamp of the pinned source image when a builder supplies no epoch.
+export TZ=UTC
+if [[ -z "${SOURCE_DATE_EPOCH:-}" ]]; then
+  SOURCE_DATE_EPOCH="$(python3 - "$zip_file" "$FREEDOS_LITEUSB_INNER" <<'PY'
+import calendar
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    print(calendar.timegm(archive.getinfo(sys.argv[2]).date_time))
+PY
+)"
+fi
+export SOURCE_DATE_EPOCH
 
 rm -f "$reference_img"
 unzip -p "$zip_file" "$FREEDOS_LITEUSB_INNER" > "$reference_img"
@@ -143,6 +160,8 @@ mkdir -p "$toolchain_report_dir"
 
 kernel_src="$source_build_root/components/BASE__kernel/kernel"
 freecom_src="$source_build_root/components/BASE__freecom/freecom"
+mbr_src="$source_build_root/components/BASE__fdisk/fdisk/BOOTNORM.ASM"
+mbr_bin="$source_build_root/bootnorm.bin"
 out_file="$PAYLOAD_ROOT/out/assets/payloads/dos/freedos.7z"
 raw_out_file="$PAYLOAD_ROOT/out/assets/payloads/dos/freedos.img"
 image_manifest="$source_audit_root/FREEDOS_SOURCE_BUILD.txt"
@@ -159,11 +178,23 @@ if [[ ! -f "$kernel_src/makefile" || ! -f "$freecom_src/makefile" ]]; then
   exit 1
 fi
 
-python3 - "$kernel_src/sys/makefile" <<'PY'
+python3 - "$kernel_src" "$freecom_src" <<'PY'
+from datetime import datetime, timezone
+import os
 from pathlib import Path
 import sys
 
-makefile = Path(sys.argv[1])
+kernel, shell = map(Path, sys.argv[1:])
+stamp = datetime.fromtimestamp(int(os.environ["SOURCE_DATE_EPOCH"]), tz=timezone.utc)
+date = f'"{stamp:%b} {stamp.day:2d} {stamp:%Y}"'.encode("ascii")
+time = f'"{stamp:%H:%M:%S}"'.encode("ascii")
+for path in (kernel / "hdr/version.h", kernel / "sys/sys.c", shell / "shell/ver.c"):
+    data = path.read_bytes()
+    if data.count(b"__DATE__") != 1 or data.count(b"__TIME__") != int(path.name == "ver.c"):
+        raise SystemExit(f"Unexpected FreeDOS date macros in {path}")
+    path.write_bytes(data.replace(b"__DATE__", date).replace(b"__TIME__", time))
+
+makefile = kernel / "sys/makefile"
 data = makefile.read_bytes()
 needle = b"$(CL) $(CFLAGST) $(TINY) $(SYS_EXE_dependencies)"
 replacement = b"$(CL) $(CFLAGST) $(TINY) -fe=sys.com $(SYS_EXE_dependencies)"
@@ -215,6 +246,7 @@ for candidate in "$kernel_src/bin/sys.com" "$kernel_src/sys/sys.com" "$kernel_sr
 done
 
 boot_sector="$kernel_src/boot/fat16com.bin"
+nasm -f bin "$mbr_src" -o "$mbr_bin"
 if [[ -z "$kernel_bin" || -z "$command_bin" || ! -f "$boot_sector" ]]; then
   mkdir -p "$source_audit_root"
   {
@@ -233,6 +265,7 @@ mkdir -p "$(dirname "$raw_out_file")"
 rm -f "$raw_out_file" "$out_file"
 assemble_args=(
   --image "$raw_out_file"
+  --mbr "$mbr_bin"
   --boot-sector "$boot_sector"
   --kernel "$kernel_bin"
   --command "$command_bin"
@@ -246,13 +279,16 @@ python3 "$SCRIPT_DIR/assemble-freedos-image.py" "${assemble_args[@]}"
 write_sha256_sidecar "$raw_out_file"
 wc -c < "$raw_out_file" | tr -d ' ' > "$raw_out_file.size"
 
-7z a -t7z -mx=9 "$out_file" "$raw_out_file" >/dev/null
+7z a -t7z -mx=9 -mmt=1 -mtm=off "$out_file" "$raw_out_file" >/dev/null
 write_sha256_sidecar "$out_file"
 
 cat > "$raw_out_file.source.txt" <<EOF
 Source: FreeDOS package sources from $FREEDOS_LITEUSB_URL
 Source archive SHA-256: $FREEDOS_LITEUSB_SHA256
 Toolchain: OpenWatcom from $OPENWATCOM_REPO at $OPENWATCOM_REF
+SOURCE_DATE_EPOCH: $SOURCE_DATE_EPOCH
+MBR: Free FDISK BOOTNORM.ASM from BASE/fdisk.zip
+Partition: active FAT16 LBA at sector 2048
 Build manifest: source-provenance/freedos/FREEDOS_SOURCE_BUILD.txt
 Output: payloads/dos/freedos.img
 EOF
@@ -261,6 +297,8 @@ cat > "$out_file.source.txt" <<EOF
 Source: FreeDOS package sources from $FREEDOS_LITEUSB_URL
 Source archive SHA-256: $FREEDOS_LITEUSB_SHA256
 Toolchain: OpenWatcom from $OPENWATCOM_REPO at $OPENWATCOM_REF
+SOURCE_DATE_EPOCH: $SOURCE_DATE_EPOCH
+MBR: Free FDISK BOOTNORM.ASM from BASE/fdisk.zip
 Build manifest: source-provenance/freedos/FREEDOS_SOURCE_BUILD.txt
 Output: payloads/dos/freedos.7z
 EOF

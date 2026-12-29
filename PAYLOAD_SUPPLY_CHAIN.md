@@ -57,9 +57,40 @@ The old `RUFID_EFI_DRIVER_DIR` input is no longer accepted.
 
 The FreeDOS audit step extracts package ZIPs from the official LiteUSB image, verifies that every package ZIP contains corresponding `SOURCE/` entries, and stages the audit outside the APK at `payloads/out/source-provenance/freedos/`. The current audit checks `65` package ZIPs, all with `SOURCE/` entries, including `62` nested `SOURCES.ZIP` archives.
 
-The strict FreeDOS source path is `scripts/payloads/build-freedos-from-source.sh`. It expands the nested package source archives, builds the FreeDOS kernel, FreeCOM, SYS, and FAT boot sector with pinned OpenWatcom v2 tooling, and assembles a minimal FAT16 boot image from those source-built artifacts. `FD14LITE.img` is used as package/source input only, not as the final payload copied into the APK.
+The strict FreeDOS source path is `scripts/payloads/build-freedos-from-source.sh`. It expands the nested package source archives, builds the FreeDOS kernel, FreeCOM, SYS, and FAT boot sector with pinned OpenWatcom v2 tooling, then assembles the Free FDISK master boot record from `BASE__fdisk/fdisk/BOOTNORM.ASM` with NASM. `FD14LITE.img` is used as package/source input only, not as the final payload copied into the APK.
 
 The app exposes a `Payload status` screen so a tester can verify whether a given APK contains the staged payload set.
+
+### FreeDOS BIOS check
+
+The 32 MiB disk contains one active 31 MiB FAT16 LBA partition starting
+at sector 2048. This keeps the existing write size. In SeaBIOS, the
+partitionless image from Rufid 1.1.1 loaded the kernel but failed to find
+`COMMAND.COM`. The new image reached the FreeCOM prompt on virtual USB
+disks of 32 MiB, 512 MiB, 8 GiB and 64 GiB. SeaBIOS used different head
+counts for the two smaller devices. FreeDOS reported a CHS geometry
+warning there and still mounted the partition using LBA.
+
+After staging the payloads, run the same check with QEMU and SeaBIOS.
+It uses a temporary copy of the image, no physical devices and no network.
+The release workflow checks the 8 GiB case before packaging.
+
+```bash
+python3 scripts/verify/check-freedos-boot.py payloads/out/assets/payloads/dos/freedos.img --capacity-mib 8192
+```
+
+### Repeating a payload build
+
+The FreeDOS build uses `SOURCE_DATE_EPOCH` for the dates embedded by
+OpenWatcom. It defaults to the timestamp recorded for `FD14LITE.img` in the
+pinned ZIP, interpreted as UTC. The version banner displays that build date.
+The builder also normalizes FAT directory timestamps and excludes the host
+modification time from the 7-Zip archive.
+
+The wimlib, NTFS-3G and 7-Zip builds map local checkout paths to relative
+paths before the linker computes build IDs. Compare staged files using the
+same toolchain versions. Signing, SDK versions and other build inputs may
+still affect the complete APK.
 
 ## Rescue Linux Profile
 
