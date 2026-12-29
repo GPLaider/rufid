@@ -87,7 +87,7 @@ gradle --no-daemon :app:assembleRelease
 If `shellcheck` is available:
 
 ```bash
-shellcheck -x -S warning scripts/*.sh scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
+shellcheck -x -S warning .clusterfuzzlite/*.sh scripts/*.sh scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
 ```
 
 ## Partition layout tests
@@ -104,6 +104,19 @@ gradle --no-daemon -Prufid.includePayloads=false :app:fuzzPartitionLayouts
 To repeat a run on the same toolchain, pass the seed printed in the log with
 `-Prufid.layoutSeed=20261229`, replacing the example value. Add a focused
 unit test for any reproducible discrepancy.
+
+To run the same target without an Android SDK, use Docker on Linux x86-64.
+The [ClusterFuzzLite JVM build](.clusterfuzzlite/Dockerfile) pins the builder
+image and Kotlin compiler. The first build downloads both. Compilation and
+the 10,000 checks run with networking disabled and no attached devices.
+CI verifies this path when the planner or its build inputs change.
+
+```bash
+bash .clusterfuzzlite/check.sh
+```
+
+When updating Kotlin, match the compiler version and SHA-256 in the Dockerfile
+to the plugin in `build.gradle.kts`.
 
 ## Translation
 
