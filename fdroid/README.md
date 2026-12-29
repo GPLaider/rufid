@@ -11,8 +11,10 @@ sync. Check the package page for versions that users can install.
 
 ## Check an update
 
-1. Look for an [existing update request](https://gitlab.com/fdroid/fdroiddata/-/merge_requests?scope=all&state=opened&search=io.github.rufid)
+1. Look for an [existing update request](https://gitlab.com/fdroid/fdroiddata/-/merge_requests?scope=all&state=opened&search=Rufid)
    before preparing another one. Check the latest pipeline and the commit it tested.
+   If a newer tag appeared during review, reproduce the update on a local
+   copy of the request's source branch to preserve its pending build entries.
 2. In a clean branch of `fdroiddata`, run the commands below. The recipe
    tracks `v` tags. Keep the full commit hash for each build. For example,
    `git rev-parse v1.1.1^{commit}` in Rufid returns
