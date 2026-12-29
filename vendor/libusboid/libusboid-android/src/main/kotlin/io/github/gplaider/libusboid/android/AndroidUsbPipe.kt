@@ -4,6 +4,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.os.Build
+import androidx.annotation.RequiresApi
 import io.github.gplaider.libusboid.BulkReadLimit
 import io.github.gplaider.libusboid.BulkReadQueue
 import io.github.gplaider.libusboid.BulkReadQueueProvider
@@ -29,6 +30,7 @@ class AndroidUsbPipe(
         return object : UsbBulkPipe by this, BulkReadLimit, BulkWriteLimit, BulkReadQueueProvider {
             override val maxReadRequestBytes = bytes
             override val maxWriteRequestBytes = bytes
+            @RequiresApi(28)
             override fun openReadQueue(requestBytes: Int): BulkReadQueue? {
                 require(requestBytes == bytes)
                 return AndroidReadQueue.open(connection, inEndpoint, bytes)
@@ -46,10 +48,12 @@ class AndroidUsbPipe(
             BulkReadQueueProvider, BulkWriteRequestProvider {
             override val maxReadRequestBytes = 2097152
             override val maxWriteRequestBytes = 4194304
+            @RequiresApi(28)
             override fun openReadQueue(requestBytes: Int): BulkReadQueue? {
                 require(requestBytes == maxReadRequestBytes)
                 return AndroidReadQueue.open(connection, inEndpoint, requestBytes, grouped = grouped)
             }
+            @RequiresApi(28)
             override fun openWriteRequest(): BulkWriteRequest? =
                 AndroidWriteRequest.open(connection, outEndpoint)
         }

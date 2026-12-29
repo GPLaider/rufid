@@ -36,6 +36,7 @@ kotlin {
 
 dependencies {
     api(project(":libusboid-core"))
+    compileOnly("androidx.annotation:annotation:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }
 

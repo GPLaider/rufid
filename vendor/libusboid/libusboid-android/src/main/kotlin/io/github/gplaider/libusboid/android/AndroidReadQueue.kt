@@ -1,16 +1,16 @@
 package io.github.gplaider.libusboid.android
 
-import android.annotation.TargetApi
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbRequest
+import androidx.annotation.RequiresApi
 import io.github.gplaider.libusboid.BulkReadQueue
 import io.github.gplaider.libusboid.ReadGroup
 import java.io.IOException
 import java.nio.ByteBuffer
 
 /** A private IN queue on a dedicated USB connection. No writes or commands are queued. */
-@TargetApi(28)
+@RequiresApi(28)
 internal class AndroidReadQueue private constructor(
     private val connection: UsbDeviceConnection,
     bytes: Int,
