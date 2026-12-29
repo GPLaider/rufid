@@ -47,6 +47,23 @@ Good pull requests are small, focused, and easy to test. Please include:
 
 Avoid adding ads, telemetry, account systems, closed-source binaries, prebuilt native tools without source, or network crash reporters. If a feature needs a bundled tool, native library, image, archive, or generated binary asset, explain how it is built from source or staged from a verified upstream distribution.
 
+## Review and merge
+
+For a behavior change, add or update a test. For a bug fix, try to reproduce
+the problem in a test before applying the fix. If verification needs hardware,
+record the device, what you checked and what remains untested. Use a file-backed
+test disk for write tests whenever possible.
+
+Open a pull request against `main`. Resolve review comments and wait for the
+required checks on the current revision. For changes to USB writes, payload
+sources or release signing, seek an independent review when a reviewer is
+available. Record the review in GitHub so it stays attached to the change.
+The repository has one maintainer and does not require a second account to
+approve every merge. Automated checks and human reviews are tracked separately.
+
+Use the [security policy](SECURITY.md) for sensitive reports. Keep personal
+files, device identifiers and signing material out of logs and screenshots.
+
 ## Local Checks
 
 Use JDK 21, Gradle 8.14.9, Android SDK Platform 36, and Build Tools 35.0.0 and 36.0.0. See [Build from source](README.md#build-from-source) for setup and the source-only check.
