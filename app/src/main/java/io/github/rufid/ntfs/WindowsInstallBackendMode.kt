@@ -1,11 +1,9 @@
 package io.github.rufid.ntfs
 
+import io.github.rufid.core.IsoExtractionSupport
 import io.github.rufid.partition.UefiNtfsPartitionTableMode
 
-/**
- * Explicit backend target for Windows ISO write.
- * UI redesign is stage 6; backend is callable end-to-end now.
- */
+/** The selected mode determines both the accepted ISO layout and the output filesystem. */
 enum class WindowsInstallBackendMode {
     /** Existing FAT32 extraction path; large install.wim may split. */
     Fat32Extraction,
@@ -15,14 +13,20 @@ enum class WindowsInstallBackendMode {
 
     /** NTFS data volume + UEFI:NTFS helper, protective GPT. install.wim unsplit. */
     NtfsUefiGpt,
+
+    /** x64 UEFI recovery media. Keep all source files unchanged. */
+    WinPeFat32,
     ;
+
+    internal val requiredSupport: IsoExtractionSupport
+        get() = if (this == WinPeFat32) IsoExtractionSupport.WinPe else IsoExtractionSupport.WindowsInstaller
 
     val usesNtfs: Boolean
         get() = this == NtfsUefiMbr || this == NtfsUefiGpt
 
     val partitionTableMode: UefiNtfsPartitionTableMode?
         get() = when (this) {
-            Fat32Extraction -> null
+            Fat32Extraction, WinPeFat32 -> null
             NtfsUefiMbr -> UefiNtfsPartitionTableMode.Mbr
             NtfsUefiGpt -> UefiNtfsPartitionTableMode.Gpt
         }

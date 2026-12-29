@@ -4,6 +4,7 @@ import java.io.IOException
 
 internal class UdfReader(
     private val source: SeekableByteSource,
+    private val validateFileExtents: Boolean = false,
 ) {
     fun listFiles(): List<ExtractableIsoFile>? {
         if (!hasUdfVolumeRecognitionSequence()) return null
@@ -145,6 +146,9 @@ internal class UdfReader(
                     if (child.isDirectory) {
                         readDirectory(child, partition, path, output)
                     } else {
+                        if (validateFileExtents) {
+                            require(child.hasCompleteData()) { "UDF image has incomplete file data: $path" }
+                        }
                         output += ExtractableIsoFile(
                             path = path,
                             size = child.informationLength,
@@ -157,6 +161,19 @@ internal class UdfReader(
             }
             offset = nextOffset
         }
+    }
+
+    private fun UdfFileEntry.hasCompleteData(): Boolean {
+        if (informationLength < 0) return false
+        if (embedded != null) return informationLength <= embedded.size
+        var remaining = informationLength
+        for (extent in extents) {
+            val count = minOf(remaining, extent.length)
+            if (extent.byteOffset < 0 || extent.byteOffset + count > source.sizeBytes) return false
+            remaining -= count
+            if (remaining == 0L) return true
+        }
+        return remaining == 0L
     }
 
     private fun UdfFileEntry.readAt(fileOffset: Long, buffer: ByteArray, outputOffset: Int, length: Int): Int {
@@ -175,9 +192,16 @@ internal class UdfReader(
                 continue
             }
             val count = minOf((target - done).toLong(), extent.length - remainingOffset).toInt()
-            val read = source.readAt(extent.byteOffset + remainingOffset, buffer, outputOffset + done, count)
-            if (read <= 0) throw IOException("UDF file source ended early at ${extent.byteOffset + remainingOffset}")
-            done += read
+            // SAF providers can return partial reads. Finish this extent before
+            // advancing to the next one, including when a buffer spans extents.
+            var filled = 0
+            while (filled < count) {
+                val position = extent.byteOffset + remainingOffset + filled
+                val read = source.readAt(position, buffer, outputOffset + done + filled, count - filled)
+                if (read <= 0) throw IOException("UDF file source ended early at $position")
+                filled += read
+            }
+            done += filled
             remainingOffset = 0
             if (done == target) return done
         }
@@ -214,7 +238,7 @@ internal class UdfReader(
     private fun decodeDString(bytes: ByteArray): String {
         if (bytes.isEmpty()) return ""
         return when (bytes[0].toInt() and 0xff) {
-            8 -> bytes.copyOfRange(1, bytes.size).decodeToString()
+            8 -> String(bytes, 1, bytes.size - 1, Charsets.ISO_8859_1)
             16 -> buildString {
                 var index = 1
                 while (index + 1 < bytes.size) {

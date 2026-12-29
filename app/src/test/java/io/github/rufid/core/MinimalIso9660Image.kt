@@ -8,8 +8,8 @@ internal class MinimalIso9660Image {
         return this
     }
 
-    fun build(): ByteArray {
-        val image = ByteArray(40 * ISO_SECTOR_SIZE)
+    fun build(joliet: Boolean = false): ByteArray {
+        val image = ByteArray((if (joliet) 64 else 40) * ISO_SECTOR_SIZE)
         val sectorAllocator = SectorAllocator(20)
         val root = DirectoryNode("")
         for ((path, spec) in files) {
@@ -23,8 +23,20 @@ internal class MinimalIso9660Image {
             node.files += FileNode(parts.last().uppercase(), sector, spec.declaredSize)
         }
         assignDirectorySectors(root, sectorAllocator)
-        writeDirectory(image, root, root.sector, root.sector)
+        writeDirectory(image, root, root.sector, root.sector, shortNames = joliet)
         writePrimaryVolumeDescriptor(image, root)
+        if (joliet) {
+            // A boot record can appear between the primary and supplementary trees.
+            "CD001".encodeToByteArray().copyInto(image, 17 * ISO_SECTOR_SIZE + 1)
+            assignDirectorySectors(root, sectorAllocator)
+            writeDirectory(image, root, root.sector, root.sector, joliet = true)
+            val offset = 18 * ISO_SECTOR_SIZE
+            image[offset] = 2
+            "CD001".encodeToByteArray().copyInto(image, offset + 1)
+            image[offset + 6] = 1
+            "%/E".encodeToByteArray().copyInto(image, offset + 88)
+            writeDirectoryRecord(image, offset + 156, root.sector, ISO_SECTOR_SIZE.toLong(), 0x02, byteArrayOf(0))
+        }
         return image
     }
 
@@ -33,13 +45,24 @@ internal class MinimalIso9660Image {
         for (child in node.directories.values) assignDirectorySectors(child, sectorAllocator)
     }
 
-    private fun writeDirectory(image: ByteArray, node: DirectoryNode, selfSector: Int, parentSector: Int) {
+    private fun writeDirectory(
+        image: ByteArray, node: DirectoryNode, selfSector: Int, parentSector: Int,
+        shortNames: Boolean = false, joliet: Boolean = false,
+    ) {
+        fun identifier(name: String, isFile: Boolean): ByteArray {
+            if (joliet) return name.toByteArray(Charsets.UTF_16BE)
+            val base = if (shortNames) {
+                val extension = if ('.' in name) "." + name.substringAfterLast('.').take(3) else ""
+                name.substringBeforeLast('.').take(8) + extension
+            } else name
+            return (if (isFile) "$base;1" else base).encodeToByteArray()
+        }
         val offset = selfSector * ISO_SECTOR_SIZE
         var cursor = offset
         cursor += writeDirectoryRecord(image, cursor, selfSector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = byteArrayOf(0))
         cursor += writeDirectoryRecord(image, cursor, parentSector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = byteArrayOf(1))
         for ((name, child) in node.directories) {
-            cursor += writeDirectoryRecord(image, cursor, child.sector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = name.encodeToByteArray())
+            cursor += writeDirectoryRecord(image, cursor, child.sector, ISO_SECTOR_SIZE.toLong(), flags = 0x02, id = identifier(name, false))
         }
         for (file in node.files) {
             cursor += writeDirectoryRecord(
@@ -48,10 +71,10 @@ internal class MinimalIso9660Image {
                 file.sector,
                 file.size,
                 flags = 0,
-                id = "${file.name};1".encodeToByteArray(),
+                id = identifier(file.name, true),
             )
         }
-        for (child in node.directories.values) writeDirectory(image, child, child.sector, selfSector)
+        for (child in node.directories.values) writeDirectory(image, child, child.sector, selfSector, shortNames, joliet)
     }
 
     private fun writePrimaryVolumeDescriptor(image: ByteArray, root: DirectoryNode) {

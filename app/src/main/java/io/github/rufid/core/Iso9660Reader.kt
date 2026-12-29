@@ -44,26 +44,51 @@ class ExtractableIsoFile(
 class Iso9660Reader(
     private val source: SeekableByteSource,
 ) {
-    fun listFiles(): List<Iso9660File> {
-        val descriptor = readSector(16)
-        require(descriptor[0].toInt() == 1 && descriptor.decodeAscii(1, 5) == "CD001") {
+    fun listFiles(preferJoliet: Boolean = false): List<Iso9660File> {
+        val primary = readSector(16)
+        require(primary[0].toInt() == 1 && primary.decodeAscii(1, 5) == "CD001") {
             "Primary ISO9660 volume descriptor not found."
         }
-        val root = DirectoryRecord.parse(descriptor, 156)
+        // 8.3 aliases can shorten Microsoft and the WIM names referenced by
+        // the recovery BCD. Use a single Joliet tree when one is available.
+        val joliet = if (preferJoliet) jolietDescriptor() else null
+        val root = DirectoryRecord.parse(joliet ?: primary, 156)
         val files = mutableListOf<Iso9660File>()
-        readDirectory(root, prefix = "", files)
+        readDirectory(root, prefix = "", files, joliet != null, mutableSetOf())
         return files.sortedBy { it.path }
+    }
+
+    private fun jolietDescriptor(): ByteArray? {
+        for (sector in 17 until 32) {
+            if ((sector + 1L) * ISO_SECTOR_SIZE > source.sizeBytes) break
+            val descriptor = readSector(sector)
+            if (descriptor.decodeAscii(1, 5) != "CD001") break
+            when (descriptor[0].toInt() and 0xff) {
+                255 -> break
+                2 -> if (descriptor.decodeAscii(88, 3) in setOf("%/@", "%/C", "%/E")) return descriptor
+            }
+        }
+        return null
     }
 
     fun readFile(file: Iso9660File, buffer: ByteArray, fileOffset: Long, outputOffset: Int, length: Int): Int {
         if (fileOffset >= file.size) return -1
         val count = minOf(length.toLong(), file.size - fileOffset).toInt()
-        val read = source.readAt(file.extentSector.toLong() * ISO_SECTOR_SIZE + fileOffset, buffer, outputOffset, count)
-        if (read < count) throw IOException("ISO file ended early: ${file.path}")
-        return read
+        readFully(file.extentSector.toLong() * ISO_SECTOR_SIZE + fileOffset, buffer, outputOffset, count)
+        return count
     }
 
-    private fun readDirectory(record: DirectoryRecord, prefix: String, files: MutableList<Iso9660File>) {
+    private fun readDirectory(
+        record: DirectoryRecord,
+        prefix: String,
+        files: MutableList<Iso9660File>,
+        joliet: Boolean,
+        visited: MutableSet<Int>,
+    ) {
+        require(record.isDirectory && record.size <= MAX_DIRECTORY_BYTES && visited.add(record.extentSector)) {
+            "Invalid or repeated ISO directory: $prefix"
+        }
+        checkExtent(record)
         val bytes = ByteArray(record.size.toInt())
         readFully(record.extentSector.toLong() * ISO_SECTOR_SIZE, bytes, 0, bytes.size)
         var offset = 0
@@ -73,17 +98,27 @@ class Iso9660Reader(
                 offset = ((offset / ISO_SECTOR_SIZE) + 1) * ISO_SECTOR_SIZE
                 continue
             }
-            val entry = DirectoryRecord.parse(bytes, offset)
-            val name = normalizeEntryName(entry)
+            val entry = DirectoryRecord.parse(bytes, offset, joliet)
+            val name = normalizeEntryName(entry, joliet)
             if (name.isNotBlank() && name != "." && name != "..") {
+                require('/' !in name && '\\' !in name) { "Invalid ISO file identifier." }
                 val path = if (prefix.isBlank()) name else "$prefix/$name"
                 if (entry.isDirectory) {
-                    readDirectory(entry, path, files)
+                    readDirectory(entry, path, files, joliet, visited)
                 } else {
+                    checkExtent(entry)
+                    require(entry.flags and 0x80 == 0) { "Unsupported multi-extent ISO file: $path" }
                     files += Iso9660File(path = path, extentSector = entry.extentSector, size = entry.size)
                 }
             }
             offset += length
+        }
+    }
+
+    private fun checkExtent(record: DirectoryRecord) {
+        val start = record.extentSector.toLong() * ISO_SECTOR_SIZE
+        require(record.size == 0L || (start >= 0 && start + record.size <= source.sizeBytes)) {
+            "ISO entry extends beyond the source image: ${record.name}"
         }
     }
 
@@ -99,14 +134,14 @@ class Iso9660Reader(
         }
     }
 
-    private fun normalizeEntryName(entry: DirectoryRecord): String =
+    private fun normalizeEntryName(entry: DirectoryRecord, joliet: Boolean): String =
         when (val name = entry.name) {
             "\u0000" -> "."
             "\u0001" -> ".."
             else -> {
-                val identifier = name.substringBefore(';').lowercase()
+                val identifier = if (joliet) name.removeSuffix(";1") else name.substringBefore(';').lowercase()
                 // ISO 9660 can encode an empty file extension as a dot, e.g. BOOTMGR.;1.
-                if (entry.isDirectory) identifier else identifier.removeSuffix(".")
+                if (joliet || entry.isDirectory) identifier else identifier.removeSuffix(".")
             }
         }
 
@@ -120,13 +155,24 @@ class Iso9660Reader(
             get() = flags and 0x02 != 0
 
         companion object {
-            fun parse(bytes: ByteArray, offset: Int): DirectoryRecord {
+            fun parse(bytes: ByteArray, offset: Int, joliet: Boolean = false): DirectoryRecord {
+                val length = bytes[offset].toInt() and 0xff
+                require(length >= 34 && offset + length <= bytes.size) { "Invalid ISO directory record." }
                 val nameLength = bytes[offset + 32].toInt() and 0xff
+                require(nameLength in 1..(length - 33)) { "Invalid ISO file identifier length." }
+                val nameBytes = bytes.copyOfRange(offset + 33, offset + 33 + nameLength)
+                // The current and parent special identifiers are single bytes in both trees.
+                val name = if (joliet && nameLength > 1) {
+                    require(nameLength % 2 == 0) { "Invalid Joliet file identifier." }
+                    String(nameBytes, Charsets.UTF_16BE)
+                } else {
+                    nameBytes.decodeToString()
+                }
                 return DirectoryRecord(
                     extentSector = readLeInt(bytes, offset + 2),
                     size = readLeUInt(bytes, offset + 10),
                     flags = bytes[offset + 25].toInt() and 0xff,
-                    name = bytes.copyOfRange(offset + 33, offset + 33 + nameLength).decodeToString(),
+                    name = name,
                 )
             }
 
@@ -149,5 +195,6 @@ class Iso9660Reader(
 
     private companion object {
         const val ISO_SECTOR_SIZE = 2048
+        const val MAX_DIRECTORY_BYTES = 16 * 1024 * 1024
     }
 }

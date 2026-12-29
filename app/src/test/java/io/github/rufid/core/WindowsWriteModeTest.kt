@@ -6,9 +6,9 @@ import org.junit.Test
 
 class WindowsWriteModeTest {
     @Test
-    fun exposesRawAndThreeExplicitWindowsBackends() {
+    fun exposesRawThreeInstallerModesAndWinPeSeparately() {
         assertEquals(
-            listOf("RawImage", "WindowsFat32", "WindowsNtfsMbr", "WindowsNtfsGpt"),
+            listOf("RawImage", "WindowsFat32", "WindowsNtfsMbr", "WindowsNtfsGpt", "WinPeFat32"),
             IsoWriteMode.entries.map { it.name },
         )
     }
@@ -40,6 +40,7 @@ class WindowsWriteModeTest {
                 "WindowsFat32" to "WindowsStructure",
                 "WindowsNtfsMbr" to "WindowsStructure",
                 "WindowsNtfsGpt" to "WindowsStructure",
+                "WinPeFat32" to "WindowsStructure",
             ),
             actual,
         )

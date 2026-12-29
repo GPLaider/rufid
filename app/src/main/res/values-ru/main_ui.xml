@@ -68,6 +68,8 @@
 
     <string name="main_write_mode_raw">Raw / DD</string>
     <string name="main_write_mode_windows_fat32">Windows FAT32</string>
+    <string name="main_write_mode_winpe_fat32">WinPE FAT32</string>
+    <string name="main_write_mode_winpe_fat32_detail">WinPE FAT32 · восстановление для UEFI x64</string>
     <string name="main_write_mode_windows_ntfs_mbr">Windows NTFS MBR</string>
     <string name="main_write_mode_windows_ntfs_gpt">Windows NTFS GPT</string>
     <string name="main_write_mode_raw_detail">Raw / DD · разметка из образа</string>
@@ -92,7 +94,7 @@
     <string name="main_freedos_packaged_image">Встроенный образ FreeDOS из исходников\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">Загрузочный образ FreeDOS не входит в этот APK.</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">Выберите Raw / DD или режим Windows. Для режимов Windows нужен установочный ISO-образ. Автоматического перехода к записи Raw нет.</string>
+    <string name="main_image_pre_write_notice">Выберите Raw / DD, режим установки Windows или WinPE FAT32. Rufid не переключается на запись Raw автоматически.</string>
     <string name="main_image_kind_raw">Образ RAW</string>
     <string name="main_image_kind_iso">Образ ISO</string>
     <string name="main_image_kind_dmg">Образ DMG</string>
@@ -178,7 +180,13 @@
     <string name="main_title_writing_mode">Запись: %1$s</string>
     <string name="main_status_mode_requires_windows_iso">Для %1$s нужен установочный ISO Windows.</string>
     <string name="main_status_mode_structural_requires_windows_iso">Выберите установочный ISO Windows перед структурной проверкой %1$s.</string>
-    <string name="main_error_mode_requires_windows_iso_details">Запись на USB-накопитель не началась. В ISO-образе не найдены файлы, необходимые для установки Windows.\n%1$s\nВ образах восстановления WinPE эти файлы могут отсутствовать.</string>
+    <string name="main_error_mode_requires_windows_iso_details">Запись на USB-накопитель не началась. В ISO-образе не найдены файлы, необходимые для установки Windows.\n%1$s\nДля носителя восстановления UEFI x64 выберите WinPE FAT32.</string>
+    <string name="main_write_confirm_winpe_fat32">Rufid извлечёт файлы восстановления на FAT32 для UEFI x64. Каждый файл должен быть меньше 4 GiB. Настройки установки Windows не применяются. Возможность загрузки зависит от ISO-образа и компьютера.</string>
+    <string name="main_status_select_winpe_iso">Выберите ISO-образ восстановления WinPE для UEFI x64.</string>
+    <string name="main_error_winpe_iso">Запись на USB-накопитель не началась. Для WinPE FAT32 нужны EFI/BOOT/BOOTX64.EFI, EFI/Microsoft/Boot/BCD и одна из пар файлов — boot/boot.sdi и sources/boot.wim или SSTR/boot.sdi и SSTR/*.wim. Выберите ISO-образ восстановления без установочного образа Windows. Каждый файл должен быть меньше 4 GiB.</string>
+    <string name="main_status_winpe_fat32_finished">Запись %1$s на FAT32 завершена. Проверьте загрузку WinPE на компьютере с UEFI x64.</string>
+    <string name="main_error_winpe_layout">Нужны MBR, раздел FAT32 и загрузочные файлы WinPE для UEFI x64.</string>
+    <string name="main_verify_winpe_fat32_success">Проверены MBR, загрузочный сектор FAT32 и пути к загрузочным файлам WinPE. Загрузка не проверялась, содержимое файлов не сравнивалось.</string>
     <string name="main_windows_install_image_choice">%1$s или %2$s</string>
     <string name="main_error_wim_bridge_missing">Для большого install.wim нужен встроенный модуль wimlib, но в этом APK нет обеих нативных библиотек.</string>
     <string name="main_error_raw_mode_no_windows_backend">Режим RAW не использует подсистему ISO Windows.</string>

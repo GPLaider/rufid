@@ -41,7 +41,7 @@ import io.github.rufid.core.CapacityProbe
 import io.github.rufid.core.CacheBackedWimSplitStrategy
 import io.github.rufid.core.ImageClassifier
 import io.github.rufid.core.ImageKind
-import io.github.rufid.core.WindowsInstallerIso
+import io.github.rufid.core.WindowsMediaIso
 import io.github.rufid.core.WindowsInstallerRequirement
 import io.github.rufid.core.IsoWriteMode
 import io.github.rufid.core.LastErrorReport
@@ -68,6 +68,7 @@ import io.github.rufid.format.RecoveryVolumeLabel
 import io.github.rufid.format.UsbRecoveryFormatter
 import io.github.rufid.format.UsbRecoveryPlan
 import io.github.rufid.format.UsbRecoveryPlanner
+import io.github.rufid.fs.WinPeFat32Verifier
 import io.github.rufid.payload.PayloadCatalog
 import io.github.rufid.ntfs.NtfsNativeTools
 import io.github.rufid.ntfs.RealNtfsProcessLauncher
@@ -278,6 +279,7 @@ class MainActivity : Activity() {
     private lateinit var windowsFat32ModeButton: Button
     private lateinit var windowsNtfsMbrModeButton: Button
     private lateinit var windowsNtfsGptModeButton: Button
+    private lateinit var winPeFat32ModeButton: Button
     private lateinit var imageWriteModeText: TextView
     private lateinit var progressBar: ProgressBar
 
@@ -675,8 +677,12 @@ class MainActivity : Activity() {
             windowsNtfsGptModeButton = actionButton(getString(R.string.main_button_win_ntfs_gpt), ButtonTone.Secondary) {
                 setImageWriteMode(IsoWriteMode.WindowsNtfsGpt)
             }
+            winPeFat32ModeButton = actionButton(getString(R.string.main_write_mode_winpe_fat32)) {
+                setImageWriteMode(IsoWriteMode.WinPeFat32)
+            }
             addView(buttonRow(rawWriteModeButton, windowsFat32ModeButton))
             addView(buttonRow(windowsNtfsMbrModeButton, windowsNtfsGptModeButton))
+            addView(winPeFat32ModeButton)
 
             rawOptions = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1183,39 +1189,28 @@ class MainActivity : Activity() {
                 IsoWriteMode.WindowsFat32 -> getString(R.string.main_write_mode_windows_fat32_detail)
                 IsoWriteMode.WindowsNtfsMbr -> getString(R.string.main_write_mode_windows_ntfs_mbr_detail)
                 IsoWriteMode.WindowsNtfsGpt -> getString(R.string.main_write_mode_windows_ntfs_gpt_detail)
+                IsoWriteMode.WinPeFat32 -> getString(R.string.main_write_mode_winpe_fat32_detail)
             }
         }
         if (::rawWriteModeButton.isInitialized) {
             val enabled = bootMode == BootMode.Image
             listOf(
-                rawWriteModeButton,
-                windowsFat32ModeButton,
-                windowsNtfsMbrModeButton,
-                windowsNtfsGptModeButton,
-            ).forEach { it.isEnabled = enabled }
-            applyButtonStyle(
-                rawWriteModeButton,
-                if (enabled && imageWriteMode == IsoWriteMode.RawImage) ButtonTone.Primary else ButtonTone.Secondary,
-            )
-            applyButtonStyle(
-                windowsFat32ModeButton,
-                if (enabled && imageWriteMode == IsoWriteMode.WindowsFat32) ButtonTone.Primary else ButtonTone.Secondary,
-            )
-            applyButtonStyle(
-                windowsNtfsMbrModeButton,
-                if (enabled && imageWriteMode == IsoWriteMode.WindowsNtfsMbr) ButtonTone.Primary else ButtonTone.Secondary,
-            )
-            applyButtonStyle(
-                windowsNtfsGptModeButton,
-                if (enabled && imageWriteMode == IsoWriteMode.WindowsNtfsGpt) ButtonTone.Primary else ButtonTone.Secondary,
-            )
+                rawWriteModeButton to IsoWriteMode.RawImage,
+                windowsFat32ModeButton to IsoWriteMode.WindowsFat32,
+                windowsNtfsMbrModeButton to IsoWriteMode.WindowsNtfsMbr,
+                windowsNtfsGptModeButton to IsoWriteMode.WindowsNtfsGpt,
+                winPeFat32ModeButton to IsoWriteMode.WinPeFat32,
+            ).forEach { (button, mode) ->
+                button.isEnabled = enabled
+                applyButtonStyle(button, if (enabled && imageWriteMode == mode) ButtonTone.Primary else ButtonTone.Secondary)
+            }
         }
         if (::rawOptions.isInitialized) {
             rawOptions.visibility = if (bootMode == BootMode.Image && imageWriteMode == IsoWriteMode.RawImage)
                 View.VISIBLE else View.GONE
         }
         if (::windowsOptionsContainer.isInitialized) {
-            val showWinOpts = bootMode == BootMode.Image && imageWriteMode != IsoWriteMode.RawImage
+            val showWinOpts = bootMode == BootMode.Image && imageWriteMode.requiresWindowsInstaller
             windowsOptionsContainer.visibility = if (showWinOpts) View.VISIBLE else View.GONE
         }
     }
@@ -1901,8 +1896,11 @@ class MainActivity : Activity() {
 
         val kind = ImageClassifier.classify(image.name)
         val mode = imageWriteMode
-        if (mode.requiresWindowsInstaller && kind != ImageKind.Iso && kind != ImageKind.WindowsIsoCandidate) {
-            setStatus(getString(R.string.main_status_mode_requires_windows_iso, mode.uiName()))
+        if (mode != IsoWriteMode.RawImage && kind != ImageKind.Iso && kind != ImageKind.WindowsIsoCandidate) {
+            setStatus(
+                if (mode == IsoWriteMode.WinPeFat32) getString(R.string.main_status_select_winpe_iso)
+                else getString(R.string.main_status_mode_requires_windows_iso, mode.uiName()),
+            )
             return
         }
         val generation = usbGeneration
@@ -1939,6 +1937,7 @@ class MainActivity : Activity() {
                         getString(R.string.main_write_confirm_raw_default)
                     }
                     IsoWriteMode.WindowsFat32 -> getString(R.string.main_write_confirm_windows_fat32)
+                    IsoWriteMode.WinPeFat32 -> getString(R.string.main_write_confirm_winpe_fat32)
                     IsoWriteMode.WindowsNtfsMbr -> getString(R.string.main_write_confirm_ntfs_mbr)
                     IsoWriteMode.WindowsNtfsGpt -> getString(R.string.main_write_confirm_ntfs_gpt)
                 },
@@ -1993,7 +1992,7 @@ class MainActivity : Activity() {
     ) {
         val customizations = windowsCustomizations
         runIo(getString(R.string.main_title_writing_mode, mode.uiName())) { token ->
-            if (mode.requiresWindowsInstaller) {
+            if (mode != IsoWriteMode.RawImage) {
                 writeWindowsIso(image, device, generation, token, mode, customizations)
             } else {
                 UsbDeviceOpener.open(device, peak, extended, largeWrites).useBlockDevice { blockDevice ->
@@ -2018,7 +2017,15 @@ class MainActivity : Activity() {
         image.openSeekable(contentResolver).use { source ->
             // Claiming a USB interface can detach the system driver. Validate the
             // source first and keep its file table for the selected backend.
-            val iso = WindowsInstallerIso.read(source, image.name) { plan ->
+            val backendMode = when (mode) {
+                IsoWriteMode.WindowsFat32 -> WindowsInstallBackendMode.Fat32Extraction
+                IsoWriteMode.WindowsNtfsMbr -> WindowsInstallBackendMode.NtfsUefiMbr
+                IsoWriteMode.WindowsNtfsGpt -> WindowsInstallBackendMode.NtfsUefiGpt
+                IsoWriteMode.WinPeFat32 -> WindowsInstallBackendMode.WinPeFat32
+                IsoWriteMode.RawImage -> error(getString(R.string.main_error_raw_mode_no_windows_backend))
+            }
+            val iso = WindowsMediaIso.read(source, image.name, backendMode.requiredSupport) { plan ->
+                if (mode == IsoWriteMode.WinPeFat32) return@read getString(R.string.main_error_winpe_iso)
                 val missing = plan.missingWindowsFiles.joinToString("\n") { requirement ->
                     val paths = requirement.paths
                     when (requirement) {
@@ -2040,12 +2047,6 @@ class MainActivity : Activity() {
                 )
             }
 
-            val backendMode = when (mode) {
-                IsoWriteMode.WindowsFat32 -> WindowsInstallBackendMode.Fat32Extraction
-                IsoWriteMode.WindowsNtfsMbr -> WindowsInstallBackendMode.NtfsUefiMbr
-                IsoWriteMode.WindowsNtfsGpt -> WindowsInstallBackendMode.NtfsUefiGpt
-                IsoWriteMode.RawImage -> error(getString(R.string.main_error_raw_mode_no_windows_backend))
-            }
             val usesNtfs = backendMode.usesNtfs
             if (usesNtfs && !PayloadCatalog.ntfsRuntimePackaged(this)) {
                 throw UnsupportedOperationException(getString(R.string.main_error_ntfs_runtime_not_packaged))
@@ -2105,6 +2106,8 @@ class MainActivity : Activity() {
             when (mode) {
                 IsoWriteMode.WindowsFat32 ->
                     getString(R.string.main_status_windows_fat32_finished, image.name)
+                IsoWriteMode.WinPeFat32 ->
+                    getString(R.string.main_status_winpe_fat32_finished, image.name)
                 IsoWriteMode.WindowsNtfsMbr ->
                     getString(R.string.main_status_windows_ntfs_mbr_finished, image.name)
                 IsoWriteMode.WindowsNtfsGpt ->
@@ -2491,8 +2494,11 @@ class MainActivity : Activity() {
 
         val mode = imageWriteMode
         val kind = ImageClassifier.classify(image.name)
-        if (mode.requiresWindowsInstaller && kind != ImageKind.Iso && kind != ImageKind.WindowsIsoCandidate) {
-            setStatus(getString(R.string.main_status_mode_structural_requires_windows_iso, mode.uiName()))
+        if (mode != IsoWriteMode.RawImage && kind != ImageKind.Iso && kind != ImageKind.WindowsIsoCandidate) {
+            setStatus(
+                if (mode == IsoWriteMode.WinPeFat32) getString(R.string.main_status_select_winpe_iso)
+                else getString(R.string.main_status_mode_structural_requires_windows_iso, mode.uiName()),
+            )
             return
         }
 
@@ -2538,7 +2544,7 @@ class MainActivity : Activity() {
                         token.throwIfCancelled()
                         val inspection = BootMediaInspector(blockDevice).inspect()
                         token.throwIfCancelled()
-                        postStatus(windowsStructuralVerificationMessage(mode, inspection))
+                        postStatus(windowsStructuralVerificationMessage(mode, inspection, blockDevice, token))
                     }
                 }
             }
@@ -2548,9 +2554,17 @@ class MainActivity : Activity() {
     private fun windowsStructuralVerificationMessage(
         mode: IsoWriteMode,
         inspection: io.github.rufid.core.BootMediaInspection,
+        blockDevice: SeekableBlockDevice,
+        token: CancellationToken,
     ): String {
         check(inspection.hasMbrSignature) { getString(R.string.main_error_windows_no_mbr) }
         return when (mode) {
+            IsoWriteMode.WinPeFat32 -> {
+                check(WinPeFat32Verifier.matches(blockDevice, inspection, token)) {
+                    getString(R.string.main_error_winpe_layout)
+                }
+                getString(R.string.main_verify_winpe_fat32_success)
+            }
             IsoWriteMode.WindowsFat32 -> {
                 check(inspection.bootSector.fileSystem.orEmpty().uppercase().startsWith("FAT")) {
                     getString(
@@ -3682,6 +3696,7 @@ class MainActivity : Activity() {
         when (this) {
             IsoWriteMode.RawImage -> R.string.main_write_mode_raw
             IsoWriteMode.WindowsFat32 -> R.string.main_write_mode_windows_fat32
+            IsoWriteMode.WinPeFat32 -> R.string.main_write_mode_winpe_fat32
             IsoWriteMode.WindowsNtfsMbr -> R.string.main_write_mode_windows_ntfs_mbr
             IsoWriteMode.WindowsNtfsGpt -> R.string.main_write_mode_windows_ntfs_gpt
         },

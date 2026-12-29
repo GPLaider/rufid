@@ -1,12 +1,96 @@
 package io.github.rufid.core
 
 import io.github.rufid.windows.WindowsIsoPlan
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IsoExtractionPlanTest {
+    @Test
+    fun recoveryMediaNeedsItsOwnExplicitFat32Mode() {
+        for ((sdi, wim) in listOf(
+            "boot/boot.sdi" to "sources/boot.wim",
+            "SSTR/BOOT.SDI" to "SSTR/Recovery11x64.wim",
+        )) {
+            val image = MinimalIso9660Image()
+                .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(1))
+                .file("EFI/MICROSOFT/BOOT/BCD.", byteArrayOf(2))
+                .file(sdi, byteArrayOf(3))
+                .file(wim, byteArrayOf(4))
+                .build()
+            val plan = IsoImageReader.plan(ByteArraySeekableByteSource(image), "custom.iso")
+            assertEquals(IsoWriteMode.WinPeFat32, plan.recommendedMode)
+            assertEquals(IsoExtractionSupport.WinPe, plan.support)
+            assertFalse(plan.requiresWimSplit)
+            assertThrows(UnsupportedOperationException::class.java) {
+                WindowsMediaIso.read(ByteArraySeekableByteSource(image), "installer.iso")
+            }
+        }
+    }
+
+    @Test
+    fun recoveryReaderPreservesJolietPathsAndHandlesPartialReads() {
+        val image = MinimalIso9660Image()
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(1))
+            .file("EFI/Microsoft/Boot/BCD", byteArrayOf(2))
+            .file("SSTR/boot.sdi", byteArrayOf(3))
+            .file("SSTR/Recovery11x64.wim", byteArrayOf(4, 5, 6))
+            .build(joliet = true)
+        val source = shortReads(image)
+        assertEquals(IsoExtractionSupport.WinPe, IsoImageReader.plan(source, "media.iso").support)
+        val file = WindowsMediaIso.read(source, "media.iso", IsoExtractionSupport.WinPe)
+            .files.single { it.path.equals("SSTR/Recovery11x64.wim", ignoreCase = true) }
+        val bytes = ByteArray(3)
+        assertEquals(3, file.readAt(0, bytes, 0, 3))
+        assertArrayEquals(byteArrayOf(4, 5, 6), bytes)
+    }
+
+    @Test
+    fun recoveryReaderDoesNotSkipDataBetweenUdfExtentsOrAcceptMissingData() {
+        fun files(size: Long) = IsoImageReader.listFiles(
+            shortReads(MinimalUdfImage(size, splitFileExtents = true).build()),
+            forWinPe = true,
+        )
+        val file = files(3).single { it.path == "sources/install.wim" }
+        val bytes = ByteArray(3)
+        assertEquals(3, file.readAt(0, bytes, 0, 3))
+        assertArrayEquals("WIM".encodeToByteArray(), bytes)
+        assertThrows(IllegalArgumentException::class.java) { files(4) }
+    }
+
+    private fun shortReads(image: ByteArray): SeekableByteSource = object : SeekableByteSource {
+        val source = ByteArraySeekableByteSource(image)
+        override val sizeBytes = source.sizeBytes
+        override fun readAt(byteOffset: Long, buffer: ByteArray, offset: Int, length: Int): Int =
+            source.readAt(byteOffset, buffer, offset, minOf(1, length))
+    }
+
+    @Test
+    fun winPeDoesNotAcceptPartialMixedOversizedOrAmbiguousLayouts() {
+        val files = listOf("efi/boot/bootx64.efi", "efi/microsoft/boot/bcd", "boot/boot.sdi", "sources/boot.wim")
+            .map { IsoFileEntry(it, 100) }
+        fun rejects(entries: List<IsoFileEntry>) {
+            val plan = IsoExtractionPlanner.plan("WinPE.iso", entries)
+            assertFalse(entries.toString(), plan.support == IsoExtractionSupport.WinPe)
+        }
+        for (file in files) {
+            rejects(files - file)
+            rejects(files - file + file.copy(size = 0))
+            rejects(files + file.copy(path = file.path.uppercase()))
+        }
+        rejects(files.dropLast(1) + IsoFileEntry("SSTR/example.wim", 20))
+        rejects(files.take(2) + listOf(IsoFileEntry("SSTR/boot.sdi", 1), IsoFileEntry("SSTR/tools/other.wim", 1)))
+        rejects(files + IsoFileEntry("TOOLS/LARGE.BIN", WindowsIsoPlan.FAT32_MAX_FILE_SIZE + 1))
+        for (name in listOf("install.wim", "install.esd", "install.swm", "install2.swm")) {
+            rejects(files + IsoFileEntry("sources/$name", 100))
+        }
+        val maxFile = files + IsoFileEntry("data.bin", WindowsIsoPlan.FAT32_MAX_FILE_SIZE)
+        assertEquals(IsoExtractionSupport.WinPe, IsoExtractionPlanner.plan("disk.iso", maxFile).support)
+    }
+
     @Test
     fun recognizesIso9660BootManagerWithAnEmptyExtension() {
         val iso = MinimalIso9660Image()
@@ -30,7 +114,7 @@ class IsoExtractionPlanTest {
             .file("SOURCES/BOOT.WIM", byteArrayOf(2))
             .build()
         val error = assertThrows(UnsupportedOperationException::class.java) {
-            WindowsInstallerIso.read(ByteArraySeekableByteSource(bootOnly), "Win11.iso") { plan ->
+            WindowsMediaIso.read(ByteArraySeekableByteSource(bootOnly), "Win11.iso") { plan ->
                 assertEquals(
                     listOf(WindowsInstallerRequirement.BootManager, WindowsInstallerRequirement.InstallImage),
                     plan.missingWindowsFiles,

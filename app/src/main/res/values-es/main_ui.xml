@@ -64,6 +64,8 @@
     <string name="main_windows_skip_oobe_privacy">Omitir preguntas de privacidad de OOBE</string>
     <string name="main_write_mode_raw">RAW / DD</string>
     <string name="main_write_mode_windows_fat32">Windows FAT32</string>
+    <string name="main_write_mode_winpe_fat32">WinPE FAT32</string>
+    <string name="main_write_mode_winpe_fat32_detail">WinPE FAT32 · recuperación UEFI x64</string>
     <string name="main_write_mode_windows_ntfs_mbr">Windows NTFS MBR</string>
     <string name="main_write_mode_windows_ntfs_gpt">Windows NTFS GPT</string>
     <string name="main_write_mode_raw_detail">RAW / DD · esquema definido por la imagen</string>
@@ -87,7 +89,7 @@
     <string name="main_freedos_packaged_image">Imagen FreeDOS incluida, compilada desde el código fuente\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">La imagen de arranque FreeDOS no está incluida en este APK.</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">Selecciona RAW / DD o un modo de Windows. Los modos de Windows requieren una ISO de instalación y nunca cambian automáticamente a RAW.</string>
+    <string name="main_image_pre_write_notice">Elige RAW / DD, un modo de instalación de Windows o WinPE FAT32. Rufid nunca cambia automáticamente a RAW.</string>
     <string name="main_image_kind_raw">Imagen RAW</string>
     <string name="main_image_kind_iso">Imagen ISO</string>
     <string name="main_image_kind_dmg">Imagen DMG</string>
@@ -167,7 +169,13 @@
     <string name="main_title_writing_mode">Grabando %1$s</string>
     <string name="main_status_mode_requires_windows_iso">%1$s requiere una imagen ISO del instalador de Windows.</string>
     <string name="main_status_mode_structural_requires_windows_iso">Selecciona una imagen ISO del instalador de Windows antes de ejecutar la verificación estructural de %1$s.</string>
-    <string name="main_error_mode_requires_windows_iso_details">No se inició la escritura en la unidad USB. En esta ISO faltan archivos necesarios para instalar Windows.\n%1$s\nLas imágenes de recuperación de WinPE pueden omitir estos archivos.</string>
+    <string name="main_error_mode_requires_windows_iso_details">No se inició la escritura en la unidad USB. En esta ISO faltan archivos necesarios para instalar Windows.\n%1$s\nPara medios de recuperación UEFI x64, elige WinPE FAT32.</string>
+    <string name="main_write_confirm_winpe_fat32">Rufid extraerá los archivos de recuperación a FAT32 para UEFI x64. Cada archivo debe ocupar menos de 4 GiB. No se aplican las opciones de instalación de Windows. El arranque depende de la ISO y del equipo.</string>
+    <string name="main_status_select_winpe_iso">Selecciona una ISO de recuperación de WinPE para UEFI x64.</string>
+    <string name="main_error_winpe_iso">No se escribió en la unidad USB. WinPE FAT32 requiere EFI/BOOT/BOOTX64.EFI y EFI/Microsoft/Boot/BCD, además de boot/boot.sdi con sources/boot.wim o SSTR/boot.sdi con SSTR/*.wim. Usa una ISO de recuperación sin imagen de instalación de Windows. Cada archivo debe ocupar menos de 4 GiB.</string>
+    <string name="main_status_winpe_fat32_finished">Se escribió %1$s en FAT32. Prueba el arranque de WinPE en un equipo con UEFI x64.</string>
+    <string name="main_error_winpe_layout">Se esperaba un MBR, una partición FAT32 y los archivos de arranque de WinPE para UEFI x64.</string>
+    <string name="main_verify_winpe_fat32_success">Se verificaron el MBR, el sector de arranque FAT32 y las rutas de los archivos de arranque de WinPE. No se probó el arranque ni se comparó el contenido de los archivos.</string>
     <string name="main_windows_install_image_choice">%1$s o %2$s</string>
     <string name="main_error_wim_bridge_missing">install.wim grande requiere el módulo wimlib incluido, pero este APK no contiene las dos bibliotecas nativas.</string>
     <string name="main_error_raw_mode_no_windows_backend">El modo RAW no usa el componente de Windows ISO.</string>

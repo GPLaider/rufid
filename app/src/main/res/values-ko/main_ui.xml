@@ -68,6 +68,8 @@
 
     <string name="main_write_mode_raw">Raw / DD</string>
     <string name="main_write_mode_windows_fat32">Windows FAT32</string>
+    <string name="main_write_mode_winpe_fat32">WinPE FAT32</string>
+    <string name="main_write_mode_winpe_fat32_detail">WinPE FAT32 · x64 UEFI 복구용</string>
     <string name="main_write_mode_windows_ntfs_mbr">Windows NTFS MBR</string>
     <string name="main_write_mode_windows_ntfs_gpt">Windows NTFS GPT</string>
     <string name="main_write_mode_raw_detail">Raw / DD · 이미지에 정의된 배치</string>
@@ -92,7 +94,7 @@
     <string name="main_freedos_packaged_image">소스에서 빌드한 내장 FreeDOS 이미지\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">이 APK에는 FreeDOS 부팅 이미지가 포함되어 있지 않습니다.</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">RAW / DD 또는 Windows 모드를 선택하세요. Windows 모드에는 설치용 ISO가 필요하며 RAW 쓰기로 자동 전환되지 않습니다.</string>
+    <string name="main_image_pre_write_notice">RAW / DD, Windows 설치 모드 또는 WinPE FAT32를 선택하세요. Rufid는 RAW 쓰기로 자동 전환하지 않습니다.</string>
     <string name="main_image_kind_raw">RAW 이미지</string>
     <string name="main_image_kind_iso">ISO 이미지</string>
     <string name="main_image_kind_dmg">DMG 이미지</string>
@@ -178,7 +180,13 @@
     <string name="main_title_writing_mode">%1$s 쓰기</string>
     <string name="main_status_mode_requires_windows_iso">%1$s에는 Windows 설치 ISO가 필요합니다.</string>
     <string name="main_status_mode_structural_requires_windows_iso">%1$s 구조 검증을 실행하려면 먼저 Windows 설치 ISO를 선택하세요.</string>
-    <string name="main_error_mode_requires_windows_iso_details">USB 쓰기를 시작하지 않았습니다. 이 ISO에서 Windows 설치에 필요한 다음 파일을 찾을 수 없습니다.\n%1$s\nWinPE 복구 이미지에는 이 파일이 없을 수 있습니다.</string>
+    <string name="main_error_mode_requires_windows_iso_details">USB 쓰기를 시작하지 않았습니다. 이 ISO에서 Windows 설치에 필요한 다음 파일을 찾을 수 없습니다.\n%1$s\nx64 UEFI 복구용 ISO라면 WinPE FAT32를 선택하세요.</string>
+    <string name="main_write_confirm_winpe_fat32">Rufid가 x64 UEFI용 복구 파일을 FAT32에 풉니다. 각 파일은 4 GiB 미만이어야 합니다. Windows 설치 옵션은 적용되지 않습니다. 부팅 가능 여부는 ISO와 PC에 따라 달라집니다.</string>
+    <string name="main_status_select_winpe_iso">x64 UEFI용 WinPE 복구 ISO를 선택하세요.</string>
+    <string name="main_error_winpe_iso">USB에 데이터를 쓰지 않았습니다. WinPE FAT32에는 EFI/BOOT/BOOTX64.EFI와 EFI/Microsoft/Boot/BCD가 필요합니다. boot/boot.sdi와 sources/boot.wim 또는 SSTR/boot.sdi와 SSTR/*.wim도 있어야 합니다. Windows 설치 이미지가 없는 복구 ISO를 선택하세요. 각 파일은 4 GiB 미만이어야 합니다.</string>
+    <string name="main_status_winpe_fat32_finished">%1$s을(를) FAT32에 썼습니다. x64 UEFI PC에서 WinPE 부팅을 확인하세요.</string>
+    <string name="main_error_winpe_layout">MBR, FAT32 파티션 또는 x64 UEFI WinPE 부팅 파일을 찾을 수 없습니다.</string>
+    <string name="main_verify_winpe_fat32_success">MBR, FAT32 부팅 섹터와 WinPE 부팅 파일 경로를 확인했습니다. 실제 부팅과 파일 내용은 검사하지 않았습니다.</string>
     <string name="main_windows_install_image_choice">%1$s 또는 %2$s</string>
     <string name="main_error_wim_bridge_missing">큰 install.wim에는 내장 wimlib 분할 기능이 필요하지만, 이 APK에는 네이티브 라이브러리 두 개가 모두 포함되어 있지 않습니다.</string>
     <string name="main_error_raw_mode_no_windows_backend">RAW 모드는 Windows ISO 백엔드를 사용하지 않습니다.</string>

@@ -68,6 +68,8 @@
 
     <string name="main_write_mode_raw">RAW / DD</string>
     <string name="main_write_mode_windows_fat32">Windows FAT32</string>
+    <string name="main_write_mode_winpe_fat32">WinPE FAT32</string>
+    <string name="main_write_mode_winpe_fat32_detail">WinPE FAT32 · x64 UEFI 恢复介质</string>
     <string name="main_write_mode_windows_ntfs_mbr">Windows NTFS MBR</string>
     <string name="main_write_mode_windows_ntfs_gpt">Windows NTFS GPT</string>
     <string name="main_write_mode_raw_detail">RAW / DD · 布局由镜像决定</string>
@@ -92,7 +94,7 @@
     <string name="main_freedos_packaged_image">内置的 FreeDOS 镜像（从源码构建）\n%1$s · %2$s</string>
     <string name="main_freedos_not_packaged">此 APK 未内置 FreeDOS 启动镜像。</string>
     <string name="main_image_meta">%1$s · %2$s</string>
-    <string name="main_image_pre_write_notice">请选择 RAW / DD 或 Windows 模式。Windows 模式需要安装用的 ISO 映像，不会自动切换到 RAW 写入。</string>
+    <string name="main_image_pre_write_notice">请选择 RAW / DD、Windows 安装模式或 WinPE FAT32。Rufid 不会自动切换到 RAW 写入。</string>
     <string name="main_image_kind_raw">RAW 镜像</string>
     <string name="main_image_kind_iso">ISO 镜像</string>
     <string name="main_image_kind_dmg">DMG 镜像</string>
@@ -178,7 +180,13 @@
     <string name="main_title_writing_mode">正在写入 %1$s</string>
     <string name="main_status_mode_requires_windows_iso">%1$s 需要 Windows 安装 ISO。</string>
     <string name="main_status_mode_structural_requires_windows_iso">运行 %1$s 结构验证前，请先选择 Windows 安装 ISO。</string>
-    <string name="main_error_mode_requires_windows_iso_details">尚未开始写入 USB 设备。在此 ISO 映像中找不到安装 Windows 所需的以下文件。\n%1$s\nWinPE 恢复映像可能不含这些文件。</string>
+    <string name="main_error_mode_requires_windows_iso_details">尚未开始写入 USB 设备。在此 ISO 映像中找不到安装 Windows 所需的以下文件。\n%1$s\n如需创建 x64 UEFI 恢复介质，请选择 WinPE FAT32。</string>
+    <string name="main_write_confirm_winpe_fat32">Rufid 会将 x64 UEFI 恢复文件提取到 FAT32 分区。每个文件必须小于 4 GiB。Windows 安装选项不生效。能否启动取决于 ISO 映像和电脑。</string>
+    <string name="main_status_select_winpe_iso">请选择适用于 x64 UEFI 的 WinPE 恢复 ISO 映像。</string>
+    <string name="main_error_winpe_iso">尚未向 USB 设备写入数据。WinPE FAT32 需要 EFI/BOOT/BOOTX64.EFI 和 EFI/Microsoft/Boot/BCD，还需要 boot/boot.sdi 与 sources/boot.wim 或 SSTR/boot.sdi 与 SSTR/*.wim。请选择不含 Windows 安装映像的恢复 ISO。每个文件必须小于 4 GiB。</string>
+    <string name="main_status_winpe_fat32_finished">已将 %1$s 写入 FAT32 分区。请在 x64 UEFI 电脑上测试 WinPE 启动。</string>
+    <string name="main_error_winpe_layout">需要 MBR、FAT32 分区和 x64 UEFI WinPE 启动文件。</string>
+    <string name="main_verify_winpe_fat32_success">已验证 MBR、FAT32 启动扇区和 WinPE 启动文件路径。未测试实际启动，也未比对文件内容。</string>
     <string name="main_windows_install_image_choice">%1$s 或 %2$s</string>
     <string name="main_error_wim_bridge_missing">大型 install.wim 需要内置的 wimlib 桥接组件，但此 APK 未包含这两个原生库。</string>
     <string name="main_error_raw_mode_no_windows_backend">RAW 模式不使用 Windows ISO 处理组件。</string>

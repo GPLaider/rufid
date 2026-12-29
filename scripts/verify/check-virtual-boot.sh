@@ -36,11 +36,27 @@ cp -R tree/bootmgr tree/EFI recovery/
 cp tree/sources/boot.wim recovery/sources/
 xorriso -as mkisofs -iso-level 3 -J -R -V RUFID_PE -o recovery.iso recovery
 
+# Only the EFI marker is executable. BCD and SDI are opaque test data.
+mkdir -p winpe/boot winpe/sources winpe/EFI/Microsoft/Boot
+cp -R tree/EFI/BOOT winpe/EFI/
+cp tree/sources/boot.wim winpe/sources/
+echo "BCD fixture" > winpe/EFI/Microsoft/Boot/BCD
+echo "SDI fixture" > winpe/boot/boot.sdi
+echo "Keep Unicode recovery filenames" > "winpe/sources/Récupération.txt"
+genisoimage -input-charset utf-8 -udf -J -V RUFID_WINPE -o winpe.iso winpe
+mkdir -p sstr/SSTR
+cp -R winpe/EFI sstr/
+cp winpe/boot/boot.sdi sstr/SSTR/
+cp winpe/sources/boot.wim sstr/SSTR/Recovery11x64.wim
+echo "Keep this recovery configuration" > "sstr/SSTR/Tools With Spaces.ini"
+# The primary tree has only 8.3 aliases. The BCD and WIM need their Joliet names.
+xorriso -as mkisofs -iso-level 1 -J -R -V RUFID_SSTR -o sstr.iso sstr
+
 pkg=io.github.rufid
 scratch="$(device shell run-as "$pkg" mktemp -d /data/user/0/$pkg/cache/boot.XXXXXXXX)"
 [[ "$scratch" =~ ^/data/user/0/io\.github\.rufid/cache/boot\.[[:alnum:]]{8}$ ]] || exit 1
 trap 'device shell run-as "$pkg" rm -rf "$scratch"' EXIT
-for image in synthetic.iso recovery.iso; do
+for image in synthetic.iso recovery.iso winpe.iso sstr.iso; do
   device shell -T run-as "$pkg" tee "$scratch/$image" < "$image" >/dev/null
 done
 
@@ -56,23 +72,27 @@ run_writer() {
   device exec-out run-as "$pkg" cat "$scratch/rufid-$mode.manifest.json" > "$output.manifest.json"
 }
 
-for mode in fat32 ntfs-mbr ntfs-gpt; do
-  prefix="rufid-$mode"
-  run_writer "$mode" recovery.iso "recovery-$mode" true
-  jq -e '.status == "failed" and .physicalUsbOpened == false and .progress == [] and
-    .error == "java.lang.UnsupportedOperationException: A Windows installer ISO is required."' \
-    "recovery-$mode.manifest.json" >/dev/null
-  echo "Rejected a boot-only ISO before writing ($mode)"
-  run_writer "$mode" synthetic.iso "$prefix" false
+reject_before_write() {
+  local mode=$1 image=$2 error=$3 prefix="${2%.iso}-$1"
+  run_writer "$mode" "$image" "$prefix" true
+  jq -e --arg error "java.lang.UnsupportedOperationException: $error" \
+    '.status == "failed" and .physicalUsbOpened == false and .progress == [] and .error == $error' \
+    "$prefix.manifest.json" >/dev/null
+  echo "Rejected $image before writing ($mode)"
+}
+
+write_and_boot() {
+  local mode=$1 image=$2 prefix=$3 expected rc
+  run_writer "$mode" "$image" "$prefix" false
   # Most of the test disk is empty. Keep the ADB transfer small and verify the
   # decompressed bytes against the digest produced on the emulator.
-  device exec-out run-as "$pkg" gzip -1 -c "$scratch/$prefix.img" | gzip -dc > "$prefix.img"
+  device exec-out run-as "$pkg" gzip -1 -c "$scratch/rufid-$mode.img" | gzip -dc > "$prefix.img"
   expected="$(jq -er 'select(.status == "success") | .outputSha256' "$prefix.manifest.json")"
   if [[ "$(sha256sum "$prefix.img" | cut -d ' ' -f1)" != "$expected" ]]; then
     echo "Image checksum mismatch for $mode after transfer." >&2
     exit 1
   fi
-  device shell run-as "$pkg" rm "$scratch/$prefix.img"
+  device shell run-as "$pkg" rm "$scratch/rufid-$mode.img"
 
   cp "$vars" "$prefix.vars"
   rc=0
@@ -94,5 +114,26 @@ for mode in fat32 ntfs-mbr ntfs-gpt; do
       exit 1
     }
   fi
-  echo "Booted $mode ($expected)"
+  echo "Booted $image in $mode ($expected)"
+}
+
+for mode in fat32 ntfs-mbr ntfs-gpt; do
+  for image in recovery.iso winpe.iso sstr.iso; do
+    reject_before_write "$mode" "$image" "A Windows installer ISO is required."
+  done
+  write_and_boot "$mode" synthetic.iso "rufid-$mode"
+done
+
+for image in synthetic.iso recovery.iso; do
+  reject_before_write winpe-fat32 "$image" "An x64 UEFI WinPE FAT32 ISO is required."
+done
+for tree in winpe sstr; do
+  prefix="rufid-$tree-fat32"
+  write_and_boot winpe-fat32 "$tree.iso" "$prefix"
+  # First partition LBA at offset 454 of the MBR, 512-byte sectors.
+  lba="$(od -An --endian=little -tu4 -j454 -N4 "$prefix.img")"
+  while IFS= read -r -d '' file; do
+    mcopy -i "$prefix.img@@$((lba * 512))" "::/${file#*/}" - | cmp - "$file"
+  done < <(find "$tree" -type f -print0)
+  echo "Verified the contents and paths of all $tree files"
 done

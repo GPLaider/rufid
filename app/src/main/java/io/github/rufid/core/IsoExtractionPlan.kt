@@ -7,6 +7,7 @@ enum class IsoWriteMode {
     WindowsFat32,
     WindowsNtfsMbr,
     WindowsNtfsGpt,
+    WinPeFat32,
     ;
 
     val displayName: String
@@ -15,10 +16,11 @@ enum class IsoWriteMode {
             WindowsFat32 -> "Windows FAT32"
             WindowsNtfsMbr -> "Windows NTFS MBR"
             WindowsNtfsGpt -> "Windows NTFS GPT"
+            WinPeFat32 -> "WinPE FAT32"
         }
 
     val requiresWindowsInstaller: Boolean
-        get() = this != RawImage
+        get() = this != RawImage && this != WinPeFat32
 
     val verificationKind: VerificationKind
         get() = when (this) {
@@ -26,6 +28,7 @@ enum class IsoWriteMode {
             WindowsFat32,
             WindowsNtfsMbr,
             WindowsNtfsGpt,
+            WinPeFat32,
             -> VerificationKind.WindowsStructure
         }
 }
@@ -37,6 +40,7 @@ enum class VerificationKind {
 
 enum class IsoExtractionSupport {
     WindowsInstaller,
+    WinPe,
     Unsupported,
 }
 
@@ -74,6 +78,10 @@ data class IsoExtractionPlan(
                     lines += "$installImagePath: ${ByteFormatter.format(installImageSize)}"
                 }
             }
+            IsoExtractionSupport.WinPe -> {
+                lines += "WinPE recovery files detected"
+                lines += "Target layout: $targetLayout"
+            }
             IsoExtractionSupport.Unsupported -> {
                 lines += "ISO extraction not supported for this image yet"
                 lines += "Mode: Raw image"
@@ -86,12 +94,29 @@ data class IsoExtractionPlan(
 }
 
 object IsoExtractionPlanner {
+    private val splitInstallImage = Regex("sources/install[0-9]*[.]swm")
+
     fun plan(imageName: String, entries: List<IsoFileEntry>): IsoExtractionPlan {
-        val normalizedEntries = entries.associateBy { normalizeIsoPath(it.path) }
+        val normalizedEntries = entries.associateBy { it.path.normalizeIsoPath() }
         val missing = WindowsInstallerRequirement.entries.filter { requirement ->
             requirement.paths.none(normalizedEntries::containsKey)
         }
-        if (missing.isNotEmpty()) return unsupported(imageName, missing)
+        if (missing.isNotEmpty()) {
+            if (WindowsInstallerRequirement.InstallImage in missing &&
+                normalizedEntries.size == entries.size && hasWinPeLayout(normalizedEntries)
+            ) {
+                return IsoExtractionPlan(
+                    imageName = imageName,
+                    support = IsoExtractionSupport.WinPe,
+                    recommendedMode = IsoWriteMode.WinPeFat32,
+                    targetLayout = "FAT32 x64 UEFI recovery",
+                    requiresWimSplit = false,
+                    recommendation = "Select WinPE FAT32 for x64 UEFI recovery media.",
+                    missingWindowsFiles = missing,
+                )
+            }
+            return unsupported(imageName, missing)
+        }
 
         val installImage = WindowsInstallerRequirement.InstallImage.paths.firstNotNullOf(normalizedEntries::get)
         val requiresWimSplit = installImage.path.endsWith("install.wim", ignoreCase = true) &&
@@ -116,7 +141,7 @@ object IsoExtractionPlanner {
         when (ImageClassifier.classify(imageName)) {
             ImageKind.WindowsIsoCandidate,
             ImageKind.Iso,
-            -> "Select Raw / DD or an explicit Windows write method. Windows modes reject unsupported ISO contents and never fall back to raw writing."
+            -> "Select Raw / DD, an explicit Windows write method or WinPE FAT32. Extraction modes reject unsupported ISO contents and never fall back to raw writing."
             else -> null
         }
 
@@ -138,11 +163,19 @@ object IsoExtractionPlanner {
             missingWindowsFiles = missing,
         )
 
-    private fun normalizeIsoPath(path: String): String =
-        path.replace('\\', '/')
-            .trim()
-            .trimStart('/')
-            .lowercase()
+    // UEFI recovery media can omit the legacy root bootmgr. Require a complete
+    // RAM-disk layout, not just a WIM, an EFI loader or a suggestive ISO name.
+    private fun hasWinPeLayout(files: Map<String, IsoFileEntry>): Boolean {
+        if (files.values.any { it.size !in 0..WindowsIsoPlan.FAT32_MAX_FILE_SIZE }) return false
+        if (files.keys.any(splitInstallImage::matches)) return false
+        fun present(path: String) = (files[path]?.size ?: 0) > 0
+        if (!present("efi/boot/bootx64.efi") || !present("efi/microsoft/boot/bcd")) return false
+        return (present("boot/boot.sdi") && present("sources/boot.wim")) ||
+            (present("sstr/boot.sdi") && files.any { (path, file) ->
+                path.substringBeforeLast('/') == "sstr" && path.endsWith(".wim") &&
+                    path.length > "sstr/.wim".length && file.size > 0
+            })
+    }
 
     private fun ImageKind.isIso(): Boolean =
         this == ImageKind.Iso || this == ImageKind.WindowsIsoCandidate
