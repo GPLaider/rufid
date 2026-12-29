@@ -1,5 +1,24 @@
 # Virtual Windows boot validation
 
+## WinPE FAT32 validation, 2026-12-29
+
+On an Android 17 (API 37) x86-64 emulator, the production writer generated
+five 512 MiB disks from synthetic media. QEMU 11.1.4 with x64 OVMF and Secure
+Boot off ran the EFI marker on the FAT32, NTFS MBR and NTFS GPT installers,
+the standard UDF recovery disk and the Joliet SSTR recovery disk. Both NTFS
+boots loaded EfiFs. Eleven mismatched or incomplete inputs stopped before
+any writer progress. All recovery file paths and bytes matched the originals.
+
+A separate large-file test used a 3,759,024,128-byte UDF ISO with a generated
+3,758,097,732-byte WIM in `SSTR/`. The writer finished a 4 GiB disk, all files
+matched and the EFI marker ran. The three recovery disks passed read-only
+`fsck.fat -n` checks. With Microsoft certificates enrolled and Secure Boot on,
+OVMF rejected the unsigned test marker on all three disks.
+
+These tests use placeholder BCD and SDI files. They check extraction and the
+UEFI removable-media path. Actual Windows PE startup, signed Windows binaries,
+third-party recovery images and physical Android USB devices remain untested.
+
 ## Source-built NTFS driver validation, 2026-12-29
 
 These results apply to the source revision that adds EfiFs, after the 1.1.1 release.
@@ -41,9 +60,9 @@ real PC firmware remain untested in these runs.
 
 Use a disposable Android emulator with the payload-enabled debug and test APKs
 installed. The Linux host needs ADB, MinGW-w64 x86-64 GCC, wimlib-imagex, xorriso,
-jq, gzip, QEMU and OVMF. Set `OVMF_CODE` and `OVMF_VARS` to matching firmware
+genisoimage, mtools, jq, gzip, QEMU and OVMF. Set `OVMF_CODE` and `OVMF_VARS` to matching firmware
 files if they are outside `/usr/share/OVMF/`. Use a fresh output directory
-and allow at least 1.6 GiB per emulator for disk images and test logs.
+and allow at least 2.6 GiB per emulator for disk images and test logs.
 
 ```bash
 gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
@@ -53,12 +72,20 @@ bash scripts/verify/check-virtual-boot.sh emulator-5554 /tmp/rufid-boot-qa
 ```
 
 Run the script once per emulator with its own serial number and destination.
-For each layout it first checks that an ISO with `sources/boot.wim` and no
-`sources/install.wim` or `sources/install.esd` is rejected before the writer
-reports any progress. It then writes the installer fixture and checks the
-EFI marker. The unit test in `UsbDeviceOpenerTest` separately checks that
-the app rejects the boot-only fixture before it claims the USB interface.
-It uses app-private scratch files, boots QEMU with a fresh copy of the firmware
+The three Windows installer modes reject both recovery layouts and a boot-only
+fixture before the writer reports any progress. WinPE FAT32 rejects that same
+incomplete fixture and the installer. `UsbDeviceOpenerTest` separately checks
+that the app rejects mismatched images before claiming the USB interface.
+
+The script boots the three installer disks and two WinPE FAT32 disks. The
+standard recovery fixture uses UDF with `sources/boot.wim`. The other uses
+Joliet with an 8.3 primary tree, a long WIM name in `SSTR/` and a filename
+containing spaces. For both recovery disks the host also reads every file
+back by its original path and compares the contents. The BCD and SDI files
+are placeholders. Only the EFI marker runs, so this test cannot establish
+Windows PE startup, BCD validity or compatibility with a third-party ISO.
+
+The script uses app-private scratch files, boots QEMU with a fresh copy of the firmware
 variables for each disk and keeps the manifests, disk images and logs on the host.
 The EFI marker is for this test only and is never packaged in the app.
 

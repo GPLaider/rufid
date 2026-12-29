@@ -5,6 +5,25 @@ import io.github.rufid.partition.PartitionPlan
 import java.io.IOException
 import kotlin.math.ceil
 
+private const val FAT32_MAX_LONG_NAME_CODE_UNITS = 255
+private val FAT32_FORBIDDEN_NAME_CHARS = setOf('"', '*', ':', '<', '>', '?', '|')
+
+internal fun validateFat32IsoPath(path: String): List<String> {
+    require(path.isNotBlank()) { "ISO file path is empty." }
+    require('\\' !in path) { "ISO file path contains a backslash: $path" }
+    val parts = path.split('/')
+    require(parts.none { it.isEmpty() }) { "ISO file path contains an empty segment: $path" }
+    for (part in parts) {
+        require(part.length <= FAT32_MAX_LONG_NAME_CODE_UNITS) { "ISO file name is too long for FAT32: $path" }
+        require(part != "." && part != "..") { "ISO file path contains a traversal segment: $path" }
+        require(part.last() != '.' && part.last() != ' ') { "ISO file path has an unsafe ending: $path" }
+        require(part.none { it.code < 32 || it in FAT32_FORBIDDEN_NAME_CHARS }) {
+            "ISO file path contains a FAT32-forbidden character: $path"
+        }
+    }
+    return parts
+}
+
 internal class Fat32IsoTreeWriter(
     private val blockDevice: SeekableBlockDevice,
     private val partitionPlan: PartitionPlan,
@@ -70,7 +89,7 @@ internal class Fat32IsoTreeWriter(
     }
 
     private fun addFile(source: ExtractableIsoFile) {
-        val parts = validatePath(source.path)
+        val parts = validateFat32IsoPath(source.path)
         var directory = root
         for (part in parts.dropLast(1)) {
             val key = part.normalizeDirectoryKey()
@@ -89,22 +108,6 @@ internal class Fat32IsoTreeWriter(
             "ISO contains a duplicate path: ${source.path}"
         }
         directory.files += Fat32FileNode(fileName, source, directory.allocateShortName(fileName))
-    }
-
-    private fun validatePath(path: String): List<String> {
-        require(path.isNotBlank()) { "ISO file path is empty." }
-        require('\\' !in path) { "ISO file path contains a backslash: $path" }
-        val parts = path.split('/')
-        require(parts.none { it.isEmpty() }) { "ISO file path contains an empty segment: $path" }
-        for (part in parts) {
-            require(part.length <= FAT32_MAX_LONG_NAME_CODE_UNITS) { "ISO file name is too long for FAT32: $path" }
-            require(part != "." && part != "..") { "ISO file path contains a traversal segment: $path" }
-            require(part.last() != '.' && part.last() != ' ') { "ISO file path has an unsafe ending: $path" }
-            require(part.none { it.code < 32 || it in FAT32_FORBIDDEN_NAME_CHARS }) {
-                "ISO file path contains a FAT32-forbidden character: $path"
-            }
-        }
-        return parts
     }
 
     private fun assignDirectoryClusters(directory: Fat32DirectoryNode, fixedFirstCluster: Int? = null) {
@@ -427,8 +430,6 @@ internal class Fat32IsoTreeWriter(
         const val FAT32_SHORT_NAME_LENGTH = 11
         const val FAT32_ATTRIBUTE_OFFSET = 11
         const val FAT32_VOLUME_LABEL_ATTRIBUTE: Byte = 0x08
-        const val FAT32_MAX_LONG_NAME_CODE_UNITS = 255
-        val FAT32_FORBIDDEN_NAME_CHARS = setOf('"', '*', ':', '<', '>', '?', '|')
         const val FAT_ENTRY_BYTES = 4L
     }
 

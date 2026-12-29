@@ -187,6 +187,7 @@ class WindowsBackendImageInstrumentationTest {
 
     private fun parseMode(value: String): WindowsInstallBackendMode = when (value) {
         "fat32" -> WindowsInstallBackendMode.Fat32Extraction
+        "winpe-fat32" -> WindowsInstallBackendMode.WinPeFat32
         "ntfs-mbr" -> WindowsInstallBackendMode.NtfsUefiMbr
         "ntfs-gpt" -> WindowsInstallBackendMode.NtfsUefiGpt
         else -> throw IllegalArgumentException("Unsupported mode: $value")

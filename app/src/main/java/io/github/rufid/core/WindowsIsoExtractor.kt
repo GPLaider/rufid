@@ -59,7 +59,7 @@ class WindowsIsoFileSetExtractor(
     ) {
         val plan = IsoImageReader.plan(files, imageName)
         require(plan.support == IsoExtractionSupport.WindowsInstaller) {
-            "ISO extraction is only enabled for Windows installer ISO images."
+            "Windows FAT32 requires a Windows installer ISO."
         }
         var writableFiles = files
         try {
@@ -74,32 +74,53 @@ class WindowsIsoFileSetExtractor(
                 throw UnsupportedOperationException("${tooLarge.path} exceeds FAT32 file size limit.")
             }
 
-            val recoveryPlan = UsbRecoveryPlanner.create(blockDevice.sizeBytes, blockDevice.blockSize, FileSystemType.Fat32)
-            val builder = Fat32VolumeBuilder(recoveryPlan.partitionPlan, label = WINDOWS_VOLUME_LABEL)
-            val layout = builder.layout()
-            val treeWriter = Fat32IsoTreeWriter(
-                blockDevice,
-                recoveryPlan.partitionPlan,
-                layout,
-                volumeLabel = WINDOWS_VOLUME_LABEL,
-            )
-            treeWriter.prepare(writableFiles)
-            cancellationToken.throwIfCancelled()
-            writeMbr(recoveryPlan.partitionPlan)
-            val metadataWriter = Fat32MetadataWriter(blockDevice, recoveryPlan.partitionPlan, builder, layout)
-            metadataWriter.format(cancellationToken)
-            treeWriter.writePrepared(writableFiles, cancellationToken, onProgress)
-            metadataWriter.updateFsInfo(
-                freeClusterCount = treeWriter.freeClusterCount,
-                nextFreeCluster = treeWriter.nextFreeClusterHint,
-                cancellationToken = cancellationToken,
-            )
-            blockDevice.flush()
-            onProgress(Progress(writableFiles.sumOf { it.size }, writableFiles.sumOf { it.size }, Progress.Phase.Finished))
+            writeFat32(writableFiles, WINDOWS_VOLUME_LABEL, cancellationToken, onProgress)
         } finally {
             writableFiles.forEach { it.close() }
             wimSplitStrategy.cleanup()
         }
+    }
+
+    internal fun writeWinPe(
+        iso: WindowsMediaIso,
+        cancellationToken: CancellationToken,
+        onProgress: (Progress) -> Unit,
+    ) {
+        require(iso.plan.support == IsoExtractionSupport.WinPe)
+        // Recovery BCD entries refer to the original paths. Never split a boot
+        // WIM or apply Windows Setup customizations to this file set.
+        try {
+            writeFat32(iso.files, "WINPE", cancellationToken, onProgress)
+        } finally {
+            iso.files.forEach { it.close() }
+        }
+    }
+
+    private fun writeFat32(
+        files: List<ExtractableIsoFile>,
+        volumeLabel: String,
+        cancellationToken: CancellationToken,
+        onProgress: (Progress) -> Unit,
+    ) {
+        val recoveryPlan = UsbRecoveryPlanner.create(blockDevice.sizeBytes, blockDevice.blockSize, FileSystemType.Fat32)
+        val partition = recoveryPlan.partitionPlan
+        val builder = Fat32VolumeBuilder(partition, label = volumeLabel)
+        val layout = builder.layout()
+        val treeWriter = Fat32IsoTreeWriter(blockDevice, partition, layout, volumeLabel)
+        treeWriter.prepare(files)
+        cancellationToken.throwIfCancelled()
+        writeMbr(partition)
+        val metadataWriter = Fat32MetadataWriter(blockDevice, partition, builder, layout)
+        metadataWriter.format(cancellationToken)
+        treeWriter.writePrepared(files, cancellationToken, onProgress)
+        metadataWriter.updateFsInfo(
+            freeClusterCount = treeWriter.freeClusterCount,
+            nextFreeCluster = treeWriter.nextFreeClusterHint,
+            cancellationToken = cancellationToken,
+        )
+        blockDevice.flush()
+        val total = files.sumOf { it.size }
+        onProgress(Progress(total, total, Progress.Phase.Finished))
     }
 
     private fun replaceInstallWimWithSplitSet(

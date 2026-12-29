@@ -3,6 +3,7 @@ package io.github.rufid.core
 internal class MinimalUdfImage(
     private val installWimSize: Long,
     private val includeZeroLengthIcbEntry: Boolean = false,
+    private val splitFileExtents: Boolean = false,
 ) {
     fun build(): ByteArray {
         val image = ByteArray(520 * UDF_SECTOR_SIZE)
@@ -28,7 +29,26 @@ internal class MinimalUdfImage(
         writeFileEntry(image, lbn = 9, directory = false, infoLength = 1, dataLbn = 10, data = byteArrayOf(0x42))
         writeFileEntry(image, lbn = 11, directory = false, infoLength = 1, dataLbn = 12, data = byteArrayOf(0x45))
         writeFileEntry(image, lbn = 13, directory = false, infoLength = installWimSize, dataLbn = 14, data = byteArrayOf(0x57, 0x49, 0x4d))
+        if (splitFileExtents) {
+            // First two bytes at block 14, final byte at a non-contiguous block.
+            val offset = partitionOffset(13)
+            putLeInt(image, offset + 172, 16)
+            putLeInt(image, offset + 176, 2)
+            putLeInt(image, offset + 184, 1)
+            putLeInt(image, offset + 188, 16)
+            image[partitionOffset(14) + 2] = 0
+            image[partitionOffset(16)] = 0x4d
+        }
         return image
+    }
+
+    fun withWimExtent(type: Int, longDescriptor: Boolean): ByteArray = build().also { image ->
+        val offset = partitionOffset(13)
+        if (longDescriptor) {
+            putLeShort(image, offset + 34, 1)
+            putLeInt(image, offset + 172, 16)
+        }
+        putLeInt(image, offset + 176, (type shl 30) or 3)
     }
 
     private fun writeVolumeRecognitionSequence(image: ByteArray) {

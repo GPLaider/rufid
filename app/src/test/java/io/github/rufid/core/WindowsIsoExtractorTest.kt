@@ -1,5 +1,10 @@
 package io.github.rufid.core
 
+import io.github.rufid.fs.Fat32ReadOnlyVolume
+import io.github.rufid.fs.WinPeFat32Verifier
+import io.github.rufid.ntfs.WindowsInstallBackendMode
+import io.github.rufid.ntfs.WindowsIsoBackendWriter
+import io.github.rufid.windows.WindowsCustomizationOptions
 import io.github.rufid.windows.WindowsIsoPlan
 import java.io.IOException
 import java.nio.file.Files
@@ -11,6 +16,98 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WindowsIsoExtractorTest {
+    @Test
+    fun winPePreservesRecoveryFilesAndIgnoresInstallerOptions() {
+        for (wim in listOf("sources/boot.wim", "SSTR/Recovery11x64.wim", "SSTR/Straße.wim")) {
+            val custom = wim.startsWith("SSTR/")
+            val sdi = if (custom) "SSTR/boot.sdi" else "boot/boot.sdi"
+            val files = mapOf(
+                "EFI/BOOT/BOOTX64.EFI" to byteArrayOf(1),
+                "EFI/Microsoft/Boot/BCD" to byteArrayOf(2),
+                sdi to byteArrayOf(3),
+                wim to ByteArray(1536) { it.toByte() },
+                "tools/Восстановление.txt" to byteArrayOf(4),
+                "autounattend.xml" to "original".encodeToByteArray(),
+            )
+            val image = MinimalIso9660Image().apply {
+                for ((path, bytes) in files) file(path, bytes)
+            }.build(joliet = custom)
+            val source = ByteArraySeekableByteSource(image)
+            if (wim == "SSTR/Recovery11x64.wim") {
+                // The primary tree uses aliases that do not match the paths in the BCD.
+                assertTrue(IsoImageReader.listFiles(source).any { it.path == "sstr/recovery.wim" })
+            }
+            val target = MemoryBlockDevice(sizeBytes = 96L * 1024L * 1024L)
+            val phases = mutableListOf<Progress.Phase>()
+            WindowsIsoBackendWriter(
+                blockDevice = target,
+                mode = WindowsInstallBackendMode.WinPeFat32,
+                customizationOptions = WindowsCustomizationOptions(skipPrivacyQuestions = true),
+            ).write(source, "custom.iso") { phases += it.phase }
+
+            val fat = Fat32Image(target.bytes)
+            assertTrue(fat.hasMbrFat32Partition())
+            assertEquals("WINPE", fat.rootVolumeLabel())
+            assertEquals(fat.freeClusterCountFromFat(), fat.fsInfoFreeClusterCount())
+            for ((path, bytes) in files) assertArrayEquals(path, bytes, fat.readFile(path))
+            assertEquals(Progress.Phase.Finished, phases.last())
+            assertTrue(target.flushed)
+            val writes = target.writeCalls
+            val inspection = BootMediaInspector(target).inspect()
+            assertTrue(WinPeFat32Verifier.matches(target, inspection, CancellationToken.None))
+            if (custom) {
+                val volume = Fat32ReadOnlyVolume(target, inspection.bootSector.lba)
+                assertEquals(wim, volume.listDirectory("SSTR").single { it.name.endsWith(".wim", true) }.path)
+            }
+            assertEquals(writes, target.writeCalls)
+        }
+    }
+
+    @Test
+    fun winPeRejectsSetupMediaAndPreCancelledWritesWithoutChangingTheTarget() {
+        val recovery = MinimalIso9660Image()
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(1))
+            .file("EFI/Microsoft/Boot/BCD", byteArrayOf(2))
+            .file("boot/boot.sdi", byteArrayOf(3))
+            .file("sources/boot.wim", byteArrayOf(4))
+        val source = ByteArraySeekableByteSource(recovery.build())
+        val target = CountingBlockDevice(sizeBytes = 96L * 1024L * 1024L)
+        val writer = WindowsIsoBackendWriter(target, WindowsInstallBackendMode.WinPeFat32)
+        val token = CancellationToken.active().apply { cancel() }
+        assertThrows(OperationCancelledException::class.java) { writer.write(source, "recovery.iso", token) }
+        val installer = recovery.file("BOOTMGR", byteArrayOf(5)).file("SOURCES/INSTALL.ESD", byteArrayOf(6)).build()
+        assertThrows(UnsupportedOperationException::class.java) {
+            writer.write(ByteArraySeekableByteSource(installer), "WinPE.iso")
+        }
+        for (mode in WindowsInstallBackendMode.entries.filter { it != WindowsInstallBackendMode.WinPeFat32 }) {
+            assertThrows(UnsupportedOperationException::class.java) {
+                WindowsIsoBackendWriter(target, mode).write(source, "setup.iso")
+            }
+        }
+        assertEquals(0, target.writeCalls)
+        assertFalse(target.flushed)
+    }
+
+    @Test
+    fun tooSmallForWinPeStopsBeforeTheFirstWrite() {
+        val image = MinimalIso9660Image()
+            .file("EFI/BOOT/BOOTX64.EFI", byteArrayOf(1))
+            .file("EFI/Microsoft/Boot/BCD", byteArrayOf(2))
+            .file("boot/boot.sdi", byteArrayOf(3))
+            .file("sources/boot.wim", byteArrayOf(4), declaredSize = 100L * 1024 * 1024)
+            .build()
+        val source = object : SeekableByteSource by ByteArraySeekableByteSource(image) {
+            override val sizeBytes = 120L * 1024 * 1024
+        }
+        val target = CountingBlockDevice(sizeBytes = 96L * 1024 * 1024)
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            WindowsIsoBackendWriter(target, WindowsInstallBackendMode.WinPeFat32).write(source, "image.iso")
+        }
+        assertTrue(error.message.orEmpty().contains("volume is too small"))
+        assertEquals(0, target.writeCalls)
+        assertFalse(target.flushed)
+    }
+
     @Test
     fun extractsIso9660WindowsInstallerFilesToFat32UsbLayout() {
         val iso = MinimalIso9660Image()
@@ -30,6 +127,7 @@ class WindowsIsoExtractorTest {
         assertTrue(fat.hasMbrFat32Partition())
         assertTrue(fat.rootShortNames().none { it == "." || it == ".." })
         assertEquals("WININSTALL", fat.rootVolumeLabel())
+        assertFalse(WinPeFat32Verifier.matches(target, BootMediaInspector(target).inspect(), CancellationToken.None))
         assertEquals(fat.freeClusterCountFromFat(), fat.fsInfoFreeClusterCount())
         assertEquals(FAT32_EOC, fat.fatEntry(fat.firstCluster("EFI")))
         assertEquals(FAT32_EOC, fat.fatEntry(fat.firstCluster("SOURCES")))

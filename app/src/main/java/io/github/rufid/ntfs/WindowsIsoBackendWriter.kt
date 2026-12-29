@@ -4,19 +4,15 @@ import io.github.rufid.core.CancellationToken
 import io.github.rufid.core.Progress
 import io.github.rufid.core.SeekableBlockDevice
 import io.github.rufid.core.SeekableByteSource
-import io.github.rufid.core.WindowsInstallerIso
 import io.github.rufid.core.WindowsIsoFileSetExtractor
+import io.github.rufid.core.WindowsMediaIso
 import io.github.rufid.core.WimSplitStrategy
 import io.github.rufid.partition.UefiNtfsPartitionTableMode
 import io.github.rufid.windows.WindowsCustomizationOptions
 import io.github.rufid.windows.WindowsUnattendGenerator
 import java.io.File
 
-/**
- * End-to-end callable Windows ISO backend (stage 4B).
- * Explicit mode: FAT32 extraction vs NTFS+UEFI:NTFS (MBR/GPT).
- * UI redesign is stage 6.
- */
+/** Write the selected Windows installer or WinPE layout after checking the source. */
 class WindowsIsoBackendWriter(
     private val blockDevice: SeekableBlockDevice,
     private val mode: WindowsInstallBackendMode,
@@ -33,16 +29,20 @@ class WindowsIsoBackendWriter(
         onProgress: (Progress) -> Unit = {},
     ) {
         cancellationToken.throwIfCancelled()
-        write(WindowsInstallerIso.read(source, imageName), cancellationToken, onProgress)
+        write(WindowsMediaIso.read(source, imageName, mode.requiredSupport), cancellationToken, onProgress)
     }
 
     internal fun write(
-        iso: WindowsInstallerIso,
+        iso: WindowsMediaIso,
         cancellationToken: CancellationToken,
         onProgress: (Progress) -> Unit,
     ) {
         cancellationToken.throwIfCancelled()
+        require(iso.plan.support == mode.requiredSupport) { "ISO does not match the selected write mode." }
         when (mode) {
+            WindowsInstallBackendMode.WinPeFat32 -> {
+                WindowsIsoFileSetExtractor(blockDevice).writeWinPe(iso, cancellationToken, onProgress)
+            }
             WindowsInstallBackendMode.Fat32Extraction -> {
                 WindowsIsoFileSetExtractor(blockDevice, wimSplitStrategy, customizationOptions).write(
                     files = iso.files,
