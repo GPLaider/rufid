@@ -31,26 +31,22 @@ x64 EFI application and boot service driver types. Neither file is signed.
 
 ## Build Host
 
-Inside the Arch WSL build host:
+For Ubuntu 24.04 use the package list in the [release workflow](../.github/workflows/release.yml). The NTFS-3G bootstrap requires both `libgcrypt20-dev` and `libgpg-error-dev`. The [main build instructions](../README.md#build-from-source) cover the SDK and Gradle.
+
+On Arch WSL, run the following from the repository root.
 
 ```bash
-./scripts/wsl/arch-rufid-buildhost.sh
-./scripts/wsl/install-android-ndk-r29.sh
-./scripts/wsl/install-android-sdk-linux.sh
+bash scripts/wsl/arch-rufid-buildhost.sh
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+gradle_bin="$(bash scripts/install-gradle.sh)"
+export PATH="$gradle_bin:$JAVA_HOME/bin:$PATH"
+bash scripts/wsl/install-android-ndk-r29.sh
+bash scripts/wsl/install-android-sdk-linux.sh
 
 export ANDROID_NDK_HOME=/opt/android/android-ndk-r29
 export ANDROID_HOME=/opt/android/sdk
-export ANDROID_SDK_ROOT=/opt/android/sdk
-export ANDROID_API=24
-
-./scripts/payloads/fetch-sources.sh
-./scripts/payloads/build-freedos-from-source.sh
-./scripts/payloads/build-uefi-ntfs.sh
-./scripts/payloads/build-wimlib-android.sh
-# Requires ANDROID_NDK_HOME (any NDK with LLVM toolchain; F-Droid uses metadata ndk).
-# Fresh ntfs-3g git needs host libgcrypt20-dev + libgpg-error-dev for AM_PATH_LIBGCRYPT during autogen.
-./scripts/payloads/build-ntfs3g-android.sh
-./scripts/payloads/build-sevenzipjbinding-android.sh
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+bash scripts/fdroid/stage-source-payloads.sh
 ```
 
 Package staged payloads locally:

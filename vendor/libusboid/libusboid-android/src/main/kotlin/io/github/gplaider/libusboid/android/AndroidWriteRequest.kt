@@ -1,15 +1,15 @@
 package io.github.gplaider.libusboid.android
 
-import android.annotation.TargetApi
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbRequest
+import androidx.annotation.RequiresApi
 import io.github.gplaider.libusboid.BulkWriteRequest
 import java.nio.ByteBuffer
 
 /** One request on a dedicated connection. No other request can be pending during OUT. */
-@TargetApi(28)
+@RequiresApi(28)
 internal class AndroidWriteRequest private constructor(
     private val connection: UsbDeviceConnection,
     override val request: UsbRequest,

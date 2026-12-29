@@ -16,7 +16,7 @@ fi
 src="$PAYLOAD_ROOT/sources/wimlib"
 wrapper_src="$PROJECT_ROOT/app/src/main/cpp/rufid_wim_jni.c"
 if [[ ! -d "$src/.git" ]]; then
-  "$SCRIPT_DIR/fetch-sources.sh"
+  bash "$SCRIPT_DIR/fetch-sources.sh"
 fi
 if [[ ! -f "$wrapper_src" ]]; then
   echo "Missing Rufid wimlib JNI wrapper: $wrapper_src" >&2

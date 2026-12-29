@@ -38,16 +38,8 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Gradle 8.14.3
-        env:
-          GRADLE_SHA256: bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531
-        run: |
-          GRADLE_ZIP="${RUNNER_TEMP}/gradle-8.14.3-bin.zip"
-          curl -fsSLo "${GRADLE_ZIP}" \
-            https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
-          printf '%s  %s\n' "${GRADLE_SHA256}" "${GRADLE_ZIP}" | sha256sum -c -
-          unzip -q "${GRADLE_ZIP}" -d "${RUNNER_TEMP}"
-          echo "${RUNNER_TEMP}/gradle-8.14.3/bin" >> "${GITHUB_PATH}"
+      - name: Install the pinned Gradle distribution
+        run: bash scripts/install-gradle.sh "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       - name: Install build dependencies
         run: |
@@ -57,7 +49,7 @@ jobs:
             g++ gcc git libgcrypt20-dev libgpg-error-dev libtool libtool-bin lld llvm \
             make mingw-w64 mtools nasm ninja-build p7zip-full patch perl pkg-config \
             python3 rsync unzip wget zip
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;${NDK_VERSION}"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "cmake;3.22.1" "ndk;${NDK_VERSION}"
 
       - name: Build source payloads
         run: |

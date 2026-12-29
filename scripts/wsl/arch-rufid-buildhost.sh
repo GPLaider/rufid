@@ -14,11 +14,6 @@ if ! command -v pacman >/dev/null 2>&1; then
   exit 1
 fi
 
-if grep -qi microsoft /proc/version 2>/dev/null && ! grep -q '^DisableSandbox' /etc/pacman.conf; then
-  echo "Disabling pacman Landlock sandbox for WSL compatibility..."
-  sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
-fi
-
 echo "Initializing Arch package trust and updating base packages..."
 pacman-key --init
 pacman-key --populate archlinux
@@ -38,15 +33,16 @@ pacman -S --needed --noconfirm \
   ca-certificates \
   unzip \
   zip \
-  p7zip \
+  7zip \
   mtools \
   dosfstools \
   nasm \
   rsync \
   python \
   python-pillow \
-  jdk17-openjdk \
-  gradle \
+  jdk21-openjdk \
+  libgcrypt \
+  libgpg-error \
   cmake \
   ninja \
   clang \
@@ -64,27 +60,19 @@ pacman -S --needed --noconfirm \
   android-tools \
   shellcheck
 
-if command -v archlinux-java >/dev/null 2>&1; then
-  archlinux-java set java-17-openjdk || true
-fi
-
 cat <<'MSG'
 
-Arch build host base is ready.
+Arch build host base is ready. From the Rufid project root, run as your usual user
 
-For Android native payloads, install an Android NDK and export it before running payload builds:
-  ./scripts/wsl/install-android-ndk-r29.sh
+  export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+  gradle_bin="$(bash scripts/install-gradle.sh)"
+  export PATH="$gradle_bin:$JAVA_HOME/bin:$PATH"
+
+  bash scripts/wsl/install-android-ndk-r29.sh
+  bash scripts/wsl/install-android-sdk-linux.sh
   export ANDROID_NDK_HOME=/opt/android/android-ndk-r29
-  export ANDROID_API=24
-
-From the Rufid project root:
-  ./scripts/payloads/fetch-sources.sh
-  ./scripts/payloads/build-freedos-from-source.sh
-  ./scripts/payloads/build-uefi-ntfs.sh
-  ./scripts/payloads/build-wimlib-android.sh
-  ./scripts/payloads/build-sevenzipjbinding-android.sh
-
-For the F-Droid-style payload staging path:
-  ./scripts/fdroid/stage-source-payloads.sh
+  export ANDROID_HOME=/opt/android/sdk
+  export ANDROID_SDK_ROOT="$ANDROID_HOME"
+  bash scripts/fdroid/stage-source-payloads.sh
 
 MSG

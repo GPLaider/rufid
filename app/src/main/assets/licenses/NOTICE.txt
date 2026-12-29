@@ -27,8 +27,11 @@ Both libusboid modules use GPL-3.0-or-later.
 The license text is vendor/libusboid/LICENSE and assets/licenses/GPL-3.0.txt.
 On 2026-12-27 Rufid modified UsbPipe.kt and ScsiBlockDevice.kt to add the
 probeBeforeReset option and remove a duplicate reset in waitUntilReady. Rufid
-also added RufidBotRegressionTest.kt to the core tests. The module build
-scripts are unchanged.
+also added RufidBotRegressionTest.kt to the core tests.
+
+On 2026-12-29 Rufid marked AndroidReadQueue, AndroidWriteRequest and their
+AndroidUsbPipe callbacks with @RequiresApi(28). AndroidX Annotation 1.11.0
+is a compile-only dependency of libusboid-android.
 
 Rufid includes the Kotlin standard library under the Apache License 2.0.
 License text https://www.apache.org/licenses/LICENSE-2.0

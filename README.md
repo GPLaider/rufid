@@ -88,21 +88,23 @@ See [PAYLOAD_SUPPLY_CHAIN.md](PAYLOAD_SUPPLY_CHAIN.md), [payloads/README.md](pay
 
 ## Build From Source
 
-Building requires JDK 21, Android SDK platform/build-tools 36, and Gradle 8.14.3.
+Use JDK 21, Gradle 8.14.9 and Android SDK Platform 36. Android Gradle Plugin 8.13.2 uses Build Tools 35.0.0 by default. The 7-Zip staging script and release signing also require 36.0.0. On Linux and WSL, the following commands install the pinned Gradle distribution and SDK packages.
+
+```bash
+gradle_bin="$(bash scripts/install-gradle.sh)"
+export PATH="$gradle_bin:$PATH"
+sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+```
 
 Find releases built with this workflow at https://github.com/GPLaider/rufid/releases. The `Rufid-v1.1.1-source.tar.gz` archive contains the app and pinned source inputs, including patches, build scripts, and the FreeDOS source ZIPs. Its `.sha256` file verifies archive integrity. Toolchains are obtained separately, and the source bundle is not a preinstalled build environment. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party notices.
 
-Full Android verification:
+For a full build on Linux or WSL, install the [payload build dependencies](payloads/README.md#build-host). Set `ANDROID_HOME` to the Android SDK and stage the payloads before running Gradle.
 
 ```bash
+sdkmanager "ndk;29.0.14206865" "cmake;3.22.1"
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+bash scripts/fdroid/stage-source-payloads.sh
 gradle --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
-```
-
-F-Droid-style payload staging:
-
-```bash
-./scripts/fdroid/stage-source-payloads.sh
-gradle --no-daemon :app:assembleRelease
 ```
 
 Source-only developer smoke check:

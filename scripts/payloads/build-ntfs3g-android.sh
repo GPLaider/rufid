@@ -28,7 +28,7 @@ export ANDROID_NDK_HOME
 src="$PAYLOAD_ROOT/sources/ntfs-3g"
 stream_src="$PROJECT_ROOT/app/src/main/cpp/rufid_ntfs_stream.c"
 if [[ ! -d "$src/.git" ]]; then
-  "$SCRIPT_DIR/fetch-sources.sh"
+  bash "$SCRIPT_DIR/fetch-sources.sh"
 fi
 if [[ ! -f "$stream_src" ]]; then
   echo "Missing stream tool source: $stream_src" >&2

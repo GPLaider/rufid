@@ -49,7 +49,9 @@ Avoid adding ads, telemetry, account systems, closed-source binaries, prebuilt n
 
 ## Local Checks
 
-Run the normal Android verification before sending a pull request (requires JDK 21, Android SDK 36, and Gradle 8.14.3):
+Use JDK 21, Gradle 8.14.9, Android SDK Platform 36, and Build Tools 35.0.0 and 36.0.0. See [Build from source](README.md#build-from-source) for setup and the source-only check.
+
+Once you have staged the payloads, run the full Android verification before sending a pull request.
 
 ```bash
 gradle --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
@@ -68,7 +70,7 @@ gradle --no-daemon :app:assembleRelease
 If `shellcheck` is available:
 
 ```bash
-shellcheck -x -S warning scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
+shellcheck -x -S warning scripts/*.sh scripts/payloads/*.sh scripts/fdroid/*.sh scripts/wsl/*.sh scripts/verify/*.sh
 ```
 
 ## Translation
